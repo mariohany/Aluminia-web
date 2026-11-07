@@ -79,6 +79,7 @@ function copyWindow(id: string, nameOf: (sourceName: string) => string, projectI
       })),
       location: detail.location,
       notes: detail.notes,
+      isThermalBreak: detail.isThermalBreak,
     }),
   )
 }

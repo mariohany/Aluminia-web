@@ -262,6 +262,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
       panels: getValues('panels') as WindowPanelInput[],
       location: getValues('location'),
       notes: getValues('notes'),
+      isThermalBreak: getValues('isThermalBreak') ?? false,
       originOffsetMm,
     })
   const takeView = (): EditorView => ({ selectedPartId, activePanelIndex, activeSectionIndex, selectedPanelIndices })
@@ -289,12 +290,30 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
   // always sees the latest one without re-subscribing the listener.
   const commitPanelsFromEffect = useEffectEvent(commitPanels)
 
-  // The other four doors — same rule as `commitPanels`: every edit to
+  // The other four doors (plus `commitThermalBreak` below) — same rule as `commitPanels`: every edit to
   // these fields goes through here, or it bypasses undo history.
   const commitField = <K extends 'name' | 'quantity' | 'location' | 'notes'>(field: K, value: CreateWindowInput[K]) => {
     const before = takeSnapshot()
     setValue(field, value as never, { shouldValidate: true, shouldDirty: true })
     history.record(FIELD_LABELS[field], before, { ...before, [field]: structuredClone(value) }, takeView())
+  }
+
+  // The sixth door: the window's thermal break. Turning it off clears
+  // the colours of any panel whose two sides differ (Mario 2026-11-07:
+  // the user picks one colour again) — one undo step with the flag.
+  const commitThermalBreak = (on: boolean) => {
+    const before = takeSnapshot()
+    const current = getValues('panels') as WindowPanelInput[]
+    const next = on
+      ? current
+      : current.map((p) =>
+          p.interiorColor && p.exteriorColor && p.interiorColor !== p.exteriorColor
+            ? { ...p, interiorColor: null, exteriorColor: null }
+            : p,
+        )
+    setValue('isThermalBreak', on, { shouldValidate: true, shouldDirty: true })
+    if (next !== current) setValue('panels', next, { shouldValidate: true, shouldDirty: true })
+    history.record('changeThermalBreak', before, { ...before, isThermalBreak: on, panels: structuredClone(next) }, takeView())
   }
 
   // `WindowEditor` is remounted (via the `key` on `windowId` above)
@@ -357,6 +376,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
             ),
             location: editingWindow.location,
             notes: editingWindow.notes,
+            isThermalBreak: editingWindow.isThermalBreak,
           }
         : emptyWindow(projectId, project?.favoriteFrameProfile ?? null),
     )
@@ -444,6 +464,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
 
   const panels = watch('panels') as WindowPanelInput[]
   const quantity = watch('quantity')
+  const isThermalBreak = watch('isThermalBreak') ?? false
 
   // ---- Per-panel catalogue resolution --------------------------------
   //
@@ -1612,6 +1633,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
     setValue('panels', snapshot.panels, options)
     setValue('location', snapshot.location, options)
     setValue('notes', snapshot.notes, options)
+    setValue('isThermalBreak', snapshot.isThermalBreak, options)
     setOriginOffsetMm(snapshot.originOffsetMm)
 
     // The view is from when the step was made — clamp it to what the
@@ -2245,6 +2267,11 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
                     )
                   }}
                   headShapeAllowed={canHaveArchedHead({ isDoor: activePanel.isDoor, systemType: activeInfo.systemType })}
+                  isThermalBreak={isThermalBreak}
+                  onThermalBreakChange={commitThermalBreak}
+                  onColorChange={(value) =>
+                    updateActivePanel({ interiorColor: value as ScopedRef | null, exteriorColor: value as ScopedRef | null }, 'changeColor')
+                  }
                   interiorColor={activePanel.interiorColor ?? null}
                   exteriorColor={activePanel.exteriorColor ?? null}
                   onInteriorColorChange={(value) => updateActivePanel({ interiorColor: value as ScopedRef | null }, 'changeColor')}
@@ -2430,6 +2457,7 @@ interface EditorSnapshot {
   panels: WindowPanelInput[]
   location: CreateWindowInput['location']
   notes: CreateWindowInput['notes']
+  isThermalBreak: boolean
   originOffsetMm: { x: number; y: number }
 }
 
@@ -2457,6 +2485,7 @@ type EditLabel =
   | 'changeFlyScreen'
   | 'changeGlass'
   | 'changeColor'
+  | 'changeThermalBreak'
   | 'changeDoor'
   | 'changeHeadShape'
   | 'changeHeadRise'
@@ -2492,6 +2521,7 @@ function emptyWindow(projectId: string, favoriteFrameProfile?: string | null): C
     panels: [emptyPanel(favoriteFrameProfile)],
     location: null,
     notes: null,
+    isThermalBreak: false,
   }
 }
 

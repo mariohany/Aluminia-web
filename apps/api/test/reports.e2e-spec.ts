@@ -207,6 +207,7 @@ describe('Reports (e2e)', () => {
     quantity: number,
     section: Record<string, unknown>,
     panel: Record<string, unknown> = {},
+    windowFields: Record<string, unknown> = {},
   ): Promise<WindowDetail> {
     const res = await request(app.getHttpServer())
       .post('/windows')
@@ -241,6 +242,7 @@ describe('Reports (e2e)', () => {
             ...panel,
           },
         ],
+        ...windowFields,
       })
       .expect(201);
     return res.body as WindowDetail;
@@ -841,10 +843,13 @@ describe('Reports (e2e)', () => {
         sashProfile: null,
         beadProfile: `platform:${beadId}`,
       };
-      await createWindow('W-two-tone', 2, fixed, {
-        interiorColor: white,
-        exteriorColor: grey,
-      });
+      await createWindow(
+        'W-two-tone',
+        2,
+        fixed,
+        { interiorColor: white, exteriorColor: grey },
+        { isThermalBreak: true },
+      );
       await createWindow('W-white', 2, fixed, {
         interiorColor: white,
         exteriorColor: white,

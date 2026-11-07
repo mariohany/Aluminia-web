@@ -88,6 +88,8 @@ export class WindowsService {
 
       const panels = prepareAssembly(input.panels);
       const outer = boundingSize(panels);
+      const isThermalBreak = input.isThermalBreak ?? false;
+      assertColoursFitThermalBreak(panels, isThermalBreak);
 
       const window = manager.create(Window, {
         projectId: input.projectId,
@@ -97,6 +99,7 @@ export class WindowsService {
         quantity: input.quantity,
         location: input.location ?? null,
         notes: input.notes ?? null,
+        isThermalBreak,
         createdByUserId,
       });
 
@@ -128,6 +131,18 @@ export class WindowsService {
       // in; it is never taken from the request (see createWindowSchema).
       const replacement =
         input.panels !== undefined ? prepareAssembly(input.panels) : null;
+      if (input.isThermalBreak !== undefined) {
+        window.isThermalBreak = input.isThermalBreak;
+      }
+      // Checked against whichever panels the window ends up with: a
+      // PATCH that only turns the thermal break off must not leave a
+      // stored panel with two colours behind.
+      if (replacement || input.isThermalBreak !== undefined) {
+        assertColoursFitThermalBreak(
+          replacement ?? (window.panels ?? []).map(toPanelDetail),
+          window.isThermalBreak,
+        );
+      }
       if (replacement) {
         const outer = boundingSize(replacement);
         window.widthMm = outer.widthMm;
@@ -360,6 +375,25 @@ export class WindowsService {
  * face keys match the lights the dividers really make) needs the arch
  * maths only apps/web has — the editor's `lightsMismatch` blocks Save
  * (docs/free_dividers_planing.md's assumptions). */
+/** Without a thermal break a panel has ONE colour, stored on both
+ * sides (one side alone is fine: reports fill the other). Two different
+ * sides need the thermal break on (Mario 2026-11-07). */
+function assertColoursFitThermalBreak(
+  panels: { interiorColor?: string | null; exteriorColor?: string | null }[],
+  isThermalBreak: boolean,
+): void {
+  if (isThermalBreak) return;
+  const split = panels.some(
+    (p) =>
+      p.interiorColor && p.exteriorColor && p.interiorColor !== p.exteriorColor,
+  );
+  if (split) {
+    throw new BadRequestException(
+      'Interior and exterior colours can differ only on a thermal break window.',
+    );
+  }
+}
+
 function prepareAssembly(panels: WindowPanelInput[]): WindowPanelInput[] {
   const normalized = normalizeHeads(normalizeOrigin(panels));
   assertNoOverlap(normalized);
@@ -683,6 +717,7 @@ function toSummary(window: Window): WindowSummary {
     glass: toGlassRef(firstSection),
     hasFlyScreen: firstSection.hasFlyScreen,
     isDoor: first.isDoor,
+    isThermalBreak: window.isThermalBreak,
   };
 }
 

@@ -365,6 +365,48 @@ describe('Windows (e2e)', () => {
     expect(body.notes).toBe('Handle on the left');
   });
 
+  it('thermal break: off by default, two colours only when on, turning it off checks stored panels', async () => {
+    const schema = await schemaNameFor(controlPlane, companyName);
+    // The company dies in afterAll, so its colour goes with it.
+    const [{ id: greyId }] = await controlPlane.query<{ id: string }[]>(
+      `INSERT INTO "${schema}".company_color (code, hex)
+       VALUES ('E2E TB 7016', '#383e42') RETURNING id`,
+    );
+    const twoTone = panel({
+      interiorColor: `platform:${colorId}`,
+      exteriorColor: `company:${greyId}`,
+    });
+
+    const plain = await createWindow({ name: 'W-tb-plain' }).expect(201);
+    expect((plain.body as WindowDetail).isThermalBreak).toBe(false);
+
+    // Off (absent) + two colours → 400, nothing written.
+    await createWindow({ name: 'W-tb-refused', panels: [twoTone] }).expect(400);
+
+    const res = await createWindow({
+      name: 'W-tb',
+      isThermalBreak: true,
+      panels: [twoTone],
+    }).expect(201);
+    const body = res.body as WindowDetail;
+    expect(body.isThermalBreak).toBe(true);
+    expect(body.panels[0].exteriorColor).toBe(`company:${greyId}`);
+
+    // Turning it off alone is refused while a stored panel has two colours…
+    await patchWindow(body.id, { isThermalBreak: false }).expect(400);
+    // …and accepted together with panels that have one colour.
+    const off = await patchWindow(body.id, {
+      isThermalBreak: false,
+      panels: [
+        panel({
+          interiorColor: `company:${greyId}`,
+          exteriorColor: `company:${greyId}`,
+        }),
+      ],
+    }).expect(200);
+    expect((off.body as WindowDetail).isThermalBreak).toBe(false);
+  });
+
   it('round-trips openingType per section, defaults to null, and PATCHes', async () => {
     const created = await createWindow({ name: 'W-opening-type' }).expect(201);
     const body = created.body as WindowDetail;

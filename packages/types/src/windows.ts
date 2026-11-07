@@ -359,6 +359,10 @@ export const createWindowSchema = z.object({
   panels: z.array(windowPanelSchema).min(1),
   location: optionalText,
   notes: optionalText,
+  // Thermal break (Mario 2026-11-07): one setting for the whole window.
+  // Off (the default, absent = off) = every panel has ONE colour, stored
+  // on both sides; the API refuses a panel whose two sides differ.
+  isThermalBreak: z.boolean().optional(),
 })
 export type CreateWindowInput = z.infer<typeof createWindowSchema>
 
@@ -375,6 +379,7 @@ export const updateWindowSchema = z.object({
   panels: z.array(windowPanelSchema).min(1).optional(),
   location: optionalText,
   notes: optionalText,
+  isThermalBreak: z.boolean().optional(),
 })
 export type UpdateWindowInput = z.infer<typeof updateWindowSchema>
 
@@ -500,6 +505,8 @@ export interface WindowSummary {
   glass: string
   hasFlyScreen: boolean
   isDoor: boolean
+  /** Off = each panel has one colour (interior = exterior). */
+  isThermalBreak: boolean
 }
 
 /**

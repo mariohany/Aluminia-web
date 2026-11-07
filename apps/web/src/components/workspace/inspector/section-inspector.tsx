@@ -305,10 +305,19 @@ export function SectionInspector({ props }: { props: WindowPartPanelProps }) {
         </PropertyRow>
         <PropertyRow label={t('windowDialog.inspector.rows.colours')}>
           <span className="flex items-center gap-1.5 px-2 font-mono text-[12px]">
-            <Swatch hex={colourHex(props.interiorColor)} />
-            {colourLabel(props.interiorColor)}
-            <Swatch hex={colourHex(props.exteriorColor)} className="ms-1.5" />
-            {colourLabel(props.exteriorColor)}
+            {props.isThermalBreak ? (
+              <>
+                <Swatch hex={colourHex(props.interiorColor)} />
+                {colourLabel(props.interiorColor)}
+                <Swatch hex={colourHex(props.exteriorColor)} className="ms-1.5" />
+                {colourLabel(props.exteriorColor)}
+              </>
+            ) : (
+              <>
+                <Swatch hex={colourHex(props.interiorColor ?? props.exteriorColor)} />
+                {colourLabel(props.interiorColor ?? props.exteriorColor)}
+              </>
+            )}
           </span>
         </PropertyRow>
         <button

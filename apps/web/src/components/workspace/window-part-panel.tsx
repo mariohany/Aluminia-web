@@ -167,6 +167,12 @@ export interface WindowPartPanelProps {
   isDoor: boolean
   onDoorChange: (value: boolean) => void
 
+  /** The WINDOW's thermal break (one setting for every panel). Off =
+   * one Colour row, written to both sides; on = Interior + Exterior. */
+  isThermalBreak: boolean
+  onThermalBreakChange: (value: boolean) => void
+  /** Thermal break off: sets both sides at once. */
+  onColorChange: (value: string | null) => void
   interiorColor: string | null
   exteriorColor: string | null
   onInteriorColorChange: (value: string | null) => void

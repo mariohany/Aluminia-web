@@ -304,8 +304,14 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
   const commitThermalBreak = (on: boolean) => {
     const before = takeSnapshot()
     const current = getValues('panels') as WindowPanelInput[]
+    // Turning it on: a panel saved with only one side (older windows)
+    // shows that colour on both, as the reports already read it.
     const next = on
-      ? current
+      ? current.map((p) =>
+          !p.interiorColor !== !p.exteriorColor
+            ? { ...p, interiorColor: p.interiorColor ?? p.exteriorColor, exteriorColor: p.exteriorColor ?? p.interiorColor }
+            : p,
+        )
       : current.map((p) =>
           p.interiorColor && p.exteriorColor && p.interiorColor !== p.exteriorColor
             ? { ...p, interiorColor: null, exteriorColor: null }

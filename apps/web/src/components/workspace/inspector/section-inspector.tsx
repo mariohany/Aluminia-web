@@ -193,7 +193,6 @@ export function SectionInspector({ props }: { props: WindowPartPanelProps }) {
                 <SearchList
                   label={t('windowDialog.inspector.rows.sash')}
                   searchPlaceholder={t('windowDialog.inspector.search.profiles')}
-                  searchable={section.sashOptions.length > 6}
                   value={section.sashProfile || null}
                   groups={[{ items: profileItems(section.sashOptions) }]}
                   onPick={(ref) => {
@@ -240,7 +239,6 @@ export function SectionInspector({ props }: { props: WindowPartPanelProps }) {
                 <SearchList
                   label={t('windowDialog.inspector.rows.bead')}
                   searchPlaceholder={t('windowDialog.inspector.search.profiles')}
-                  searchable={section.beadOptions.length > 6}
                   value={section.beadProfile || null}
                   groups={[{ items: profileItems(section.beadOptions) }]}
                   onPick={(ref) => {

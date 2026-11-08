@@ -796,6 +796,7 @@
       "search": {
         "profiles": "Search profiles",
         "glass": "Search glass",
+        "colours": "Search colours",
         "noMatches": "Nothing matches that search."
       },
       "panelDefault": "panel default",

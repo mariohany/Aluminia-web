@@ -76,7 +76,7 @@ export function ColourList({
   const { t } = useTranslation('workspace')
   const items: SearchListItem[] = [
     { value: NONE, label: noneLabel, lead: <Swatch hex={null} /> },
-    ...options.map((o) => ({ value: o.value, label: o.label, lead: <Swatch hex={o.hex} />, keywords: o.hex ?? undefined })),
+    ...options.map((o) => ({ value: o.value, label: o.label, lead: <Swatch hex={o.hex} /> })),
   ]
   return (
     <SearchList

@@ -19,8 +19,9 @@ import { CompanySystemCatalog } from './company-system-catalog.entity';
  * `CompanyPaintingPrice`'s doc comment for why `platformCatalogId`
  * carries no foreign key.
  *
- * `profileType` is `varchar`, not the platform's Postgres enum — see
- * `CompanyGlassCombinationItem`'s doc comment.
+ * `profileType` is `varchar`, not the platform's Postgres enum: the tenant
+ * search_path excludes `public`, where those types live. Zod
+ * (`@repo/types/lookups`) is the real enforcement point for its values.
  */
 @Entity('company_system_profile')
 export class CompanySystemProfile {

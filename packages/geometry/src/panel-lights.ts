@@ -1,4 +1,4 @@
-import { GlassKind, HeadShape, SectionKind, type WindowDividerInput, type WindowPanelInput, type WindowSectionInput } from '@repo/types/windows'
+import { HeadShape, SectionKind, type WindowDividerInput, type WindowPanelInput, type WindowSectionInput } from '@repo/types/windows'
 import type { ScopedRef } from '@repo/types/company-lookups'
 import type { PointMm } from './arch-geometry.ts'
 import { pointInPolygon } from './curves.ts'
@@ -82,7 +82,6 @@ function freshLight(source: WindowSectionInput | undefined, faceKey: string): Wi
     sashProfile: null,
     beadProfile: '' as ScopedRef,
     openingType: null,
-    glassKind: source?.glassKind ?? GlassKind.SINGLE,
     glass: source?.glass ?? ('' as ScopedRef),
     hasFlyScreen: false,
     sliding: null,

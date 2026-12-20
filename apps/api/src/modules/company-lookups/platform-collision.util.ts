@@ -4,7 +4,6 @@ import { Color } from '../../database/control-plane/entities/color.entity';
 import { PaintBrand } from '../../database/control-plane/entities/paint-brand.entity';
 import { PaintingPrice } from '../../database/control-plane/entities/painting-price.entity';
 import { Glass } from '../../database/control-plane/entities/glass.entity';
-import { GlassCombination } from '../../database/control-plane/entities/glass-combination.entity';
 import { SystemBrand } from '../../database/control-plane/entities/system-brand.entity';
 import { SystemCatalog } from '../../database/control-plane/entities/system-catalog.entity';
 import { SystemProfile } from '../../database/control-plane/entities/system-profile.entity';
@@ -67,17 +66,6 @@ export async function assertGlassAvailable(
   if (await existsCaseInsensitive(glasses, 'name', name)) {
     throw new ConflictException(
       `A platform glass named "${name.trim()}" already exists.`,
-    );
-  }
-}
-
-export async function assertGlassCombinationAvailable(
-  combinations: Repository<GlassCombination>,
-  name: string,
-): Promise<void> {
-  if (await existsCaseInsensitive(combinations, 'name', name)) {
-    throw new ConflictException(
-      `A platform glass combination named "${name.trim()}" already exists.`,
     );
   }
 }

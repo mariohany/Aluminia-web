@@ -20,7 +20,6 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react'
-import { GlassKind } from '@repo/types/windows'
 import type { WindowSummary } from '@repo/types/windows'
 import type { ClientWithProjects } from '@repo/types/clients'
 import { WindowThumbnail } from '@/components/workspace/window-thumbnail'
@@ -33,7 +32,7 @@ import {
   useWindowsQuery,
 } from '@/lib/windows-queries'
 import { useBoardSelection } from '@/lib/use-board-selection'
-import { useLookupsStatus, useMergedGlassCombinationsQuery, useMergedGlassQuery, useMergedSystemProfilesQuery } from '@/lib/lookup-merge'
+import { useLookupsStatus, useMergedGlassQuery, useMergedSystemProfilesQuery } from '@/lib/lookup-merge'
 import { useWindowIssues } from '@/lib/window-render'
 import { displayName } from '@/lib/bilingual'
 import { usePlanGate } from '@/lib/plan-gate'
@@ -452,13 +451,9 @@ function WindowCard({
   const { t } = useTranslation('workspace')
   const profilesQuery = useMergedSystemProfilesQuery()
   const glassQuery = useMergedGlassQuery()
-  const combinationsQuery = useMergedGlassCombinationsQuery()
 
   const frame = profilesQuery.data?.find((p) => `${p.scope}:${p.id}` === w.frameProfile)
-  const glassName =
-    w.glassKind === GlassKind.SINGLE
-      ? glassQuery.data?.find((g) => `${g.scope}:${g.id}` === w.glass)?.name
-      : combinationsQuery.data?.find((c) => `${c.scope}:${c.id}` === w.glass)?.name
+  const glassName = w.glass ? glassQuery.data?.find((g) => `${g.scope}:${g.id}` === w.glass)?.name : undefined
 
   // Same `error`-severity rules the design dialog's own issue strip
   // enforces (a fixed section missing its bead profile, a dangling

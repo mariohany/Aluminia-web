@@ -41,6 +41,7 @@ import {
   assertPaintingPriceAvailable,
 } from './platform-collision.util';
 import { findBlockedIds } from './find-blocked-ids.util';
+import { colorRefsUsedInGlassLayers } from '../lookups/glass-layer-usage.util';
 import { resolveScopedRef } from './scoped-ref.util';
 
 // Colour cluster's tenant-owned counterpart to ColorLookupsService.
@@ -102,12 +103,17 @@ export class CompanyColorLookupsService {
     return this.tenantContext.run(async (manager) => {
       const color = await manager.findOneBy(CompanyColor, { id });
       if (!color) throw new NotFoundException('Colour not found.');
+      if ((await colorsInUse(manager, [id])).size > 0) {
+        throw new ConflictException(
+          'This colour is used by a glass or a window and cannot be deleted.',
+        );
+      }
       try {
         await manager.delete(CompanyColor, { id });
       } catch (error) {
         translatePostgresError(
           error,
-          'This colour is still used by a glass combination and cannot be deleted.',
+          'This colour is still in use and cannot be deleted.',
         );
       }
     });
@@ -115,13 +121,7 @@ export class CompanyColorLookupsService {
 
   async bulkDeleteColors(ids: string[]): Promise<BulkDeleteResult> {
     return this.tenantContext.run(async (manager) => {
-      const blockedIds = await findBlockedIds(manager, ids, [
-        { table: 'company_glass_combination_item', column: 'company_color_id' },
-        {
-          table: 'company_glass_combination_item',
-          column: 'company_gap_color_id',
-        },
-      ]);
+      const blockedIds = await colorsInUse(manager, ids);
       const deletableIds = ids.filter((id) => !blockedIds.has(id));
       if (deletableIds.length > 0)
         await manager.delete(CompanyColor, deletableIds);
@@ -425,4 +425,24 @@ function conflictOrThrow(error: unknown, message: string): never {
   const code = (error as { code?: string } | undefined)?.code;
   if (code === '23505') throw new ConflictException(message);
   throw error as Error;
+}
+
+// What still uses a company colour: a window panel's finish (foreign
+// keys) and any company glass's layers, which hold the colour as a
+// "company:<id>" value with no foreign key (docs/glass_single_table_planing.md §6.4).
+async function colorsInUse(
+  manager: EntityManager,
+  ids: string[],
+): Promise<Set<string>> {
+  const blocked = await findBlockedIds(manager, ids, [
+    { table: 'window_panels', column: 'interior_color_company_id' },
+    { table: 'window_panels', column: 'exterior_color_company_id' },
+  ]);
+  const inGlass = await colorRefsUsedInGlassLayers(
+    manager,
+    'company_glass',
+    ids.map((id) => `company:${id}`),
+  );
+  for (const ref of inGlass) blocked.add(ref.slice('company:'.length));
+  return blocked;
 }

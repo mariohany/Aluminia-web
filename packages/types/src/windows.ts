@@ -11,16 +11,6 @@ import { slidingLayoutSchema, type SlidingLayoutInput } from '@repo/types/slidin
 
 const optionalText = z.string().trim().min(1).nullable().optional()
 
-// A window's glass is either a single sheet or a build-up combination —
-// see docs/window_creation_planing.md Section 2's "why glass is four
-// columns" for the storage-layer reason this needs to be known at all;
-// at the wire boundary it's just this discriminator plus one ScopedRef.
-export const GlassKind = {
-  SINGLE: 'single',
-  COMBINATION: 'combination',
-} as const
-export type GlassKind = (typeof GlassKind)[keyof typeof GlassKind]
-
 // How a hinged window's sash actually opens (or doesn't) — drawn on the
 // elevation (apps/web/src/components/workspace/window-drawing.tsx) from
 // the icon the user picked in the Design step's "Type" grid. Only
@@ -166,7 +156,9 @@ export const windowSectionSchema = z
     // what actually blocks a SAVE until one is picked.
     beadProfile: scopedRefSchema.nullable(),
     openingType: z.enum(hingedOpeningTypeValues).nullable(),
-    glassKind: z.enum([GlassKind.SINGLE, GlassKind.COMBINATION]),
+    // One glass of any build-up (docs/glass_single_table_planing.md).
+    // Required on every save; a window saved before the glass change
+    // reads back with no glass ('') until one is picked (D11).
     glass: scopedRefSchema,
     hasFlyScreen: z.boolean(),
     // A sliding section's sashes — docs/sliding_windows_planing.md §12
@@ -427,7 +419,7 @@ export interface WindowSectionDetail {
   sashProfile: string | null
   beadProfile: string | null
   openingType: HingedOpeningType | null
-  glassKind: GlassKind
+  /** '' = no glass yet (a window saved before the glass change, D11). */
   glass: string
   hasFlyScreen: boolean
   sliding: SlidingLayoutInput | null
@@ -497,11 +489,11 @@ export interface WindowSummary {
   // already subscribes to (same posture as WindowDetail below — the
   // API never resolves a display name itself).
   //
-  // These four are the FIRST PANEL's, not the assembly's — an assembly
+  // These three are the FIRST PANEL's, not the assembly's — an assembly
   // has no single frame or glass. The card's own elevation is what
   // shows the rest.
   frameProfile: string
-  glassKind: GlassKind
+  /** '' = no glass yet (D11). */
   glass: string
   hasFlyScreen: boolean
   isDoor: boolean

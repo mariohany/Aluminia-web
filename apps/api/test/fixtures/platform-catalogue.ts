@@ -62,9 +62,16 @@ export async function seedPlatformCatalogue(
   const glassName = `${prefix} Glass 6mm`;
   const glassId = await insertId(
     controlPlane,
-    `INSERT INTO glass (name, thickness, weight_per_sqm, price_per_sqm)
-     VALUES ($1, 6, 15, 100) RETURNING id`,
-    [glassName],
+    // A free-text name (the API would generate "Single 6 mm Clear"),
+    // so cleanup can find it by prefix; the layers are a real 6 mm sheet.
+    `INSERT INTO glass (name, thickness, weight_per_sqm, layers)
+     VALUES ($1, 6, 15, $2::jsonb) RETURNING id`,
+    [
+      glassName,
+      JSON.stringify([
+        { kind: 'sheet', thickness: 6, type: 'clear', color: null },
+      ]),
+    ],
   );
 
   const colorCode = `${prefix} RAL 9016`;
@@ -111,7 +118,15 @@ export async function dropPlatformCatalogue(
   await controlPlane.query(`DELETE FROM system_brand WHERE name LIKE $1`, [
     like,
   ]);
-  await controlPlane.query(`DELETE FROM glass WHERE name LIKE $1`, [like]);
+  // A glass made through the API has a generated name, so it's found by
+  // the suite's colours in its layers instead.
+  await controlPlane.query(
+    `DELETE FROM glass g WHERE g.name LIKE $1 OR EXISTS (
+       SELECT 1 FROM jsonb_array_elements(g.layers) e
+        WHERE e->>'color' IN (SELECT 'platform:' || id FROM color WHERE code LIKE $1)
+           OR e->>'gapColor' IN (SELECT 'platform:' || id FROM color WHERE code LIKE $1))`,
+    [like],
+  );
   await controlPlane.query(`DELETE FROM color WHERE code LIKE $1`, [like]);
 }
 

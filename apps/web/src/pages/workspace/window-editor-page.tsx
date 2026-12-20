@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Check, Loader2, Lock } from 'lucide-react'
 import {
-  GlassKind,
   HeadShape,
   HingedOpeningType,
   SectionKind,
@@ -28,7 +27,6 @@ import { apiErrorMessage } from '@/lib/api-client'
 import {
   useLookupsStatus,
   useMergedColorsQuery,
-  useMergedGlassCombinationsQuery,
   useMergedGlassQuery,
   useMergedSystemCatalogsQuery,
   useMergedSystemProfilesQuery,
@@ -98,7 +96,7 @@ import {
   type PanelLightsContext,
 } from '@repo/geometry/panel-lights'
 import { resolveProfileMetrics } from '@repo/geometry/profile-metrics'
-import { collectPanelIssues, collectWindowIssues, computeSashWeightKg, resolveGlassWeightPerSqm, type TranslatedIssue } from '@/lib/window-weight'
+import { collectPanelIssues, collectWindowIssues, computeSashWeightKg, type TranslatedIssue } from '@/lib/window-weight'
 import { usePlanGate } from '@/lib/plan-gate'
 import {
   AlertDialog,
@@ -225,7 +223,6 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
   const profilesQuery = useMergedSystemProfilesQuery()
   const catalogsQuery = useMergedSystemCatalogsQuery()
   const glassQuery = useMergedGlassQuery()
-  const combinationsQuery = useMergedGlassCombinationsQuery()
   const colorsQuery = useMergedColorsQuery()
   const lookupsStatus = useLookupsStatus()
 
@@ -1097,23 +1094,12 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
     .filter((p) => p.profileType === ProfileType.TRANSOM && p.catalog === attachInfo?.frame?.catalog)
     .sort((a, b) => a.profileNo.localeCompare(b.profileNo))
 
-  const glassOptions = [
-    ...(glassQuery.data ?? [])
-      .filter((g) => activeSectionInfo?.maxGlassAllowed != null && g.thickness <= activeSectionInfo.maxGlassAllowed)
-      .map((g) => ({
-        value: `${GlassKind.SINGLE}|${formatScopedRef(g.scope, g.id)}`,
-        label: `${g.name} — ${g.thickness} mm`,
-        scope: g.scope,
-      })),
-    ...(combinationsQuery.data ?? [])
-      .filter((c) => activeSectionInfo?.maxGlassAllowed != null && c.totalThickness <= activeSectionInfo.maxGlassAllowed)
-      .map((c) => ({
-        value: `${GlassKind.COMBINATION}|${formatScopedRef(c.scope, c.id)}`,
-        label: `${c.name} — ${c.totalThickness} mm`,
-        scope: c.scope,
-      })),
-  ]
-  const glassValue = activeSection?.glass ? `${activeSection.glassKind}|${activeSection.glass}` : ''
+  // One list for every build-up; the generated name already carries
+  // the thickness ("Double 28 mm · …").
+  const glassOptions = (glassQuery.data ?? [])
+    .filter((g) => activeSectionInfo?.maxGlassAllowed != null && g.thickness <= activeSectionInfo.maxGlassAllowed)
+    .map((g) => ({ value: formatScopedRef(g.scope, g.id), label: g.name, scope: g.scope }))
+  const glassValue = activeSection?.glass ?? ''
 
   // The active SECTION's own weight estimate, for the options column's
   // weight line. Recomputed here rather than plucked out of
@@ -1123,15 +1109,10 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
     (p) => p.panelIndex === activePanelIndex && p.kind === 'sash' && p.sectionIndex === activeSectionIndex,
   )
   const activeSashWeightKg =
-    activeSectionInfo?.sash && (activeSectionInfo.currentGlass ?? activeSectionInfo.currentCombination) && activeSashPart
+    activeSectionInfo?.sash && activeSectionInfo.currentGlass && activeSashPart
       ? computeSashWeightKg({
           rectMm: activeSashPart.rectMm,
-          glassWeightPerSqm: resolveGlassWeightPerSqm(
-            activeSection.glassKind,
-            activeSectionInfo.currentGlass,
-            activeSectionInfo.currentCombination,
-            glassQuery.data ?? [],
-          ),
+          glassWeightPerSqm: activeSectionInfo.currentGlass.weightPerSqm,
           sashProfile: activeSectionInfo.sash,
           head: activeSashPart.head,
         })
@@ -1440,17 +1421,11 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
         const sashPartIds = sectionParts.filter((p) => p.kind === 'sash').map((p) => p.id)
         const glassPartIds = sectionParts.filter((p) => p.kind === 'glass').map((p) => p.id)
         const flyScreenPartId = sectionParts.find((p) => p.kind === 'flyScreen')?.id ?? null
-        const glassWeightPerSqm = resolveGlassWeightPerSqm(
-          section.glassKind,
-          sectionInfo?.currentGlass,
-          sectionInfo?.currentCombination,
-          glassQuery.data ?? [],
-        )
         const sashWeightKg =
-          sectionInfo?.sash && (sectionInfo.currentGlass ?? sectionInfo.currentCombination) && sashPart
+          sectionInfo?.sash && sectionInfo.currentGlass && sashPart
             ? computeSashWeightKg({
                 rectMm: sashPart.rectMm,
-                glassWeightPerSqm,
+                glassWeightPerSqm: sectionInfo.currentGlass.weightPerSqm,
                 sashProfile: sectionInfo.sash,
                 head: sashPart.head,
               })
@@ -1462,7 +1437,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
           sashProfile: sectionInfo?.sash,
           beadProfile: sectionInfo?.bead,
           hasGlass: !!section.glass,
-          glassThickness: sectionInfo?.currentGlass?.thickness ?? sectionInfo?.currentCombination?.totalThickness ?? null,
+          glassThickness: sectionInfo?.currentGlass?.thickness ?? null,
           maxGlassAllowed: sectionInfo?.maxGlassAllowed ?? null,
           sashWeightKg,
           maxSashWeight: info.maxSashWeight,
@@ -2320,7 +2295,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
                     onSlidingLayoutChange: setSlidingLayout,
                     glassValue,
                     glassOptions,
-                    onGlassChange: (kind, ref) => updateActiveSection({ glassKind: kind, glass: ref }, 'changeGlass'),
+                    onGlassChange: (ref) => updateActiveSection({ glass: ref }, 'changeGlass'),
                     maxGlassAllowed: activeSectionInfo?.maxGlassAllowed ?? null,
                     sashMaxGlassThickness: activeSectionInfo?.sashMaxGlassThickness ?? null,
                     beadMaxGlassThickness: activeSectionInfo?.beadMaxGlassThickness ?? null,
@@ -2557,7 +2532,6 @@ function emptyPanel(favoriteFrameProfile?: string | null): WindowPanelInput {
         sashProfile: null,
         beadProfile: '' as ScopedRef,
         openingType: null,
-        glassKind: GlassKind.SINGLE,
         glass: '' as ScopedRef,
         hasFlyScreen: false,
         // No frame picked yet ⇒ no system yet ⇒ no sliding layout; the

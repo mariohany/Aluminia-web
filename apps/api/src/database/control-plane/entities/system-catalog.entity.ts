@@ -13,7 +13,7 @@ import { SystemBrand } from './system-brand.entity';
 export { SystemType };
 
 // One series from a brand. `maxGlassThickness`/`maxSashWeight` are the
-// limits a chosen glass combination and sash have to be checked against
+// limits a chosen glass and sash have to be checked against
 // when window designs land — that check is application-level validation,
 // not expressible as a foreign key, so it lives in code, not here.
 @Entity('system_catalog')

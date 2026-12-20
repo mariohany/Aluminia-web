@@ -5,8 +5,7 @@ import { Color } from '../../database/control-plane/entities/color.entity';
 import { PaintBrand } from '../../database/control-plane/entities/paint-brand.entity';
 import { PaintingPrice } from '../../database/control-plane/entities/painting-price.entity';
 import { Glass } from '../../database/control-plane/entities/glass.entity';
-import { GlassCombination } from '../../database/control-plane/entities/glass-combination.entity';
-import { GlassCombinationItem } from '../../database/control-plane/entities/glass-combination-item.entity';
+import { Company } from '../../database/control-plane/entities/company.entity';
 import { SystemBrand } from '../../database/control-plane/entities/system-brand.entity';
 import { SystemCatalog } from '../../database/control-plane/entities/system-catalog.entity';
 import { SystemProfile } from '../../database/control-plane/entities/system-profile.entity';
@@ -17,6 +16,8 @@ import { LookupCacheService } from './lookup-cache.service';
 import { ColorLookupsService } from './color-lookups.service';
 import { GlassLookupsService } from './glass-lookups.service';
 import { SystemLookupsService } from './system-lookups.service';
+import { TenantUsageService } from './tenant-usage.service';
+import { TenancyModule } from '../tenancy/tenancy.module';
 
 @Module({
   imports: [
@@ -26,13 +27,15 @@ import { SystemLookupsService } from './system-lookups.service';
       PaintBrand,
       PaintingPrice,
       Glass,
-      GlassCombination,
-      GlassCombinationItem,
+      Company,
       SystemBrand,
       SystemCatalog,
       SystemProfile,
     ]),
     AuditLogModule,
+    // TenantConnectionService, for TenantUsageService's walk over every
+    // company schema (docs/glass_single_table_planing.md D14).
+    TenancyModule,
     // RedisModule is @Global() — REDIS_CLIENT needs no explicit import.
   ],
   controllers: [LookupsController, AdminLookupsController],
@@ -41,6 +44,7 @@ import { SystemLookupsService } from './system-lookups.service';
     ColorLookupsService,
     GlassLookupsService,
     SystemLookupsService,
+    TenantUsageService,
   ],
 })
 export class LookupsModule {}

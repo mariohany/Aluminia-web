@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { ArrowRight } from 'lucide-react'
-import { GlassKind, HingedOpeningType, SectionKind } from '@repo/types/windows'
+import { HingedOpeningType, SectionKind } from '@repo/types/windows'
 import { formatScopedRef, type ScopedRef } from '@repo/types/company-lookups'
 import { sectionLetter } from '@repo/geometry/window-geometry'
 import { dedupeIssues, type TranslatedIssue } from '@/lib/window-weight'
@@ -273,8 +273,7 @@ export function SectionInspector({ props }: { props: WindowPartPanelProps }) {
                 value={section.glassValue || null}
                 groups={[{ items: section.glassOptions.map((o) => ({ value: o.value, label: o.label })) }]}
                 onPick={(value) => {
-                  const [kind, ref] = value.split('|') as [GlassKind, ScopedRef]
-                  section.onGlassChange(kind, ref)
+                  section.onGlassChange(value as ScopedRef)
                   close()
                 }}
               />

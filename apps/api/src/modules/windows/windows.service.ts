@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { In, type EntityManager } from 'typeorm';
 import {
-  GlassKind,
   HeadShape,
   freeWindowName,
   type CreateWindowInput,
@@ -567,7 +566,6 @@ function toSectionColumns(
   const sashPair = resolveOptionalScopedRef(section.sashProfile);
   const beadPair = resolveOptionalScopedRef(section.beadProfile);
   const glassPair = resolveScopedRef(section.glass);
-  const isSingle = section.glassKind === GlassKind.SINGLE;
 
   return {
     faceKey: section.faceKey,
@@ -577,11 +575,8 @@ function toSectionColumns(
     beadPlatformProfileId: beadPair.platformId,
     beadCompanyProfileId: beadPair.companyId,
     openingType: section.openingType ?? null,
-    glassKind: section.glassKind,
-    glassPlatformSingleId: isSingle ? glassPair.platformId : null,
-    glassCompanySingleId: isSingle ? glassPair.companyId : null,
-    glassPlatformCombinationId: isSingle ? null : glassPair.platformId,
-    glassCompanyCombinationId: isSingle ? null : glassPair.companyId,
+    glassPlatformId: glassPair.platformId,
+    glassCompanyId: glassPair.companyId,
     hasFlyScreen: section.hasFlyScreen,
     sliding: section.sliding,
   };
@@ -713,7 +708,6 @@ function toSummary(window: Window): WindowSummary {
       first.framePlatformProfileId,
       first.frameCompanyProfileId,
     ),
-    glassKind: firstSection.glassKind as WindowSummary['glassKind'],
     glass: toGlassRef(firstSection),
     hasFlyScreen: firstSection.hasFlyScreen,
     isDoor: first.isDoor,
@@ -721,13 +715,12 @@ function toSummary(window: Window): WindowSummary {
   };
 }
 
-function toGlassRef(section: WindowSection): ScopedRef {
-  const isSingle = section.glassKind === GlassKind.SINGLE;
-  return toRequiredScopedRef(
-    isSingle
-      ? section.glassPlatformSingleId
-      : section.glassPlatformCombinationId,
-    isSingle ? section.glassCompanySingleId : section.glassCompanyCombinationId,
+// '' = no glass: a window saved before the glass change had its glass
+// cleared (docs/glass_single_table_planing.md D11). The editor shows
+// "Pick a glass." and the next save needs one again.
+function toGlassRef(section: WindowSection): string {
+  return (
+    toOptionalScopedRef(section.glassPlatformId, section.glassCompanyId) ?? ''
   );
 }
 
@@ -744,7 +737,6 @@ function toSectionDetail(section: WindowSection): WindowSectionDetail {
       section.beadCompanyProfileId,
     ),
     openingType: section.openingType as WindowSectionDetail['openingType'],
-    glassKind: section.glassKind as WindowSectionDetail['glassKind'],
     glass: toGlassRef(section),
     hasFlyScreen: section.hasFlyScreen,
     sliding: section.sliding,

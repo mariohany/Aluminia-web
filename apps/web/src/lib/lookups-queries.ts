@@ -3,20 +3,17 @@ import type {
   CreatePaintBrandInput,
   CreateColorInput,
   CreatePaintingPriceInput,
-  CreateGlassCombinationInput,
-  CreateGlassInput,
   CreateSystemBrandInput,
   CreateSystemCatalogInput,
   CreateSystemProfileInput,
   UpdatePaintBrandInput,
   UpdateColorInput,
   UpdatePaintingPriceInput,
-  UpdateGlassCombinationInput,
-  UpdateGlassInput,
   UpdateSystemBrandInput,
   UpdateSystemCatalogInput,
   UpdateSystemProfileInput,
 } from '@repo/types/lookups'
+import type { WriteGlassInput } from '@repo/types/glass'
 import * as api from '@/lib/lookups-api'
 
 const versionKey = ['lookups', 'version'] as const
@@ -24,7 +21,6 @@ const colorsKey = ['lookups', 'colors'] as const
 const paintBrandsKey = ['lookups', 'paint-brands'] as const
 const paintingPricesKey = ['lookups', 'painting-prices'] as const
 const glassKey = ['lookups', 'glass'] as const
-const glassCombinationsKey = ['lookups', 'glass-combinations'] as const
 const systemBrandsKey = ['lookups', 'system-brands'] as const
 const systemCatalogsKey = ['lookups', 'system-catalogs'] as const
 const systemProfilesKey = ['lookups', 'system-profiles'] as const
@@ -164,7 +160,7 @@ export function useGlassQuery() {
 export function useCreateGlassMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: CreateGlassInput) => api.createGlass(input),
+    mutationFn: (input: WriteGlassInput) => api.createGlass(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: glassKey })
       invalidateVersion(queryClient)
@@ -174,10 +170,9 @@ export function useCreateGlassMutation() {
 export function useUpdateGlassMutation(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: UpdateGlassInput) => api.updateGlass(id, input),
+    mutationFn: (input: WriteGlassInput) => api.updateGlass(id, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: glassKey })
-      void queryClient.invalidateQueries({ queryKey: glassCombinationsKey })
       invalidateVersion(queryClient)
     },
   })
@@ -188,41 +183,6 @@ export function useDeleteGlassMutation(id: string) {
     mutationFn: () => api.deleteGlass(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: glassKey })
-      invalidateVersion(queryClient)
-    },
-  })
-}
-
-// ---- GlassCombination ----
-export function useGlassCombinationsQuery() {
-  return useQuery({ queryKey: glassCombinationsKey, queryFn: api.listGlassCombinations })
-}
-export function useCreateGlassCombinationMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: CreateGlassCombinationInput) => api.createGlassCombination(input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: glassCombinationsKey })
-      invalidateVersion(queryClient)
-    },
-  })
-}
-export function useUpdateGlassCombinationMutation(id: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: UpdateGlassCombinationInput) => api.updateGlassCombination(id, input),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: glassCombinationsKey })
-      invalidateVersion(queryClient)
-    },
-  })
-}
-export function useDeleteGlassCombinationMutation(id: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => api.deleteGlassCombination(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: glassCombinationsKey })
       invalidateVersion(queryClient)
     },
   })

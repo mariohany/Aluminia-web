@@ -103,8 +103,7 @@ function usePlatformPaintingPricesQuery(): { data: MergedPaintingPriceSummary[] 
 // instead. Bulk select/duplicate/delete is deliberately dropped for both
 // brands and prices, in both consoles.
 //
-// A price's parent brand is a ScopedRef internally (same reasoning as
-// GlassCombinationSection) — the admin console's default list hooks wrap
+// A price's parent brand is a ScopedRef internally — the admin console's default list hooks wrap
 // its plain platform-only queries through the same platformBrandToMerged/
 // platformPriceToMerged transforms lookup-merge.ts uses for the
 // workspace, so there's one internal shape and one `toAdminPriceInput`

@@ -1,4 +1,4 @@
-import { GlassKind, HeadShape, HingedOpeningType, SectionKind, type WindowSectionInput } from '@repo/types/windows'
+import { HeadShape, HingedOpeningType, SectionKind, type WindowSectionInput } from '@repo/types/windows'
 import type { SystemType } from '@repo/types/lookups'
 import type { SlidingLayoutInput } from '@repo/types/sliding'
 import type { ScopedRef } from '@repo/types/company-lookups'
@@ -79,10 +79,10 @@ export interface ActiveSectionProps {
   beadOptions: MergedSystemProfileSummary[]
   onBeadChange: (ref: ScopedRef) => void
 
-  // Glass — both kinds.
+  // Glass: one ref, any build-up (docs/glass_single_table_planing.md).
   glassValue: string
   glassOptions: WindowPartPanelGlassOption[]
-  onGlassChange: (kind: GlassKind, ref: ScopedRef) => void
+  onGlassChange: (ref: ScopedRef) => void
   maxGlassAllowed: number | null
   sashMaxGlassThickness: number | null
   beadMaxGlassThickness: number | null

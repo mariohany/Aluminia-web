@@ -103,8 +103,6 @@ describe('TenantProvisioning (e2e)', () => {
       'clients',
       'company_color',
       'company_glass',
-      'company_glass_combination',
-      'company_glass_combination_item',
       'company_lookup_meta',
       'company_paint_brand',
       'company_painting_price',

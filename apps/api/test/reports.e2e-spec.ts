@@ -229,7 +229,6 @@ describe('Reports (e2e)', () => {
               {
                 faceKey: SINGLE_LIGHT,
                 openingType: null,
-                glassKind: 'single',
                 glass: `platform:${glassId}`,
                 hasFlyScreen: false,
                 sliding: null,

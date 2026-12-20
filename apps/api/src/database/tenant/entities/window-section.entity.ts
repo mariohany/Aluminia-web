@@ -48,7 +48,7 @@ export class WindowSection {
   faceKey: string;
 
   // 'fixed' | 'opening' — see packages/types/src/windows.ts's
-  // SectionKind. Plain varchar, same posture as glassKind/openingType
+  // SectionKind. Plain varchar, same posture as openingType
   // elsewhere on this table family.
   @Column({ name: 'section_kind', type: 'varchar', length: 10 })
   sectionKind: string;
@@ -77,30 +77,14 @@ export class WindowSection {
   @Column({ name: 'opening_type', type: 'varchar', length: 30, nullable: true })
   openingType: string | null;
 
-  // 'single' | 'combination' — see packages/types/src/windows.ts's
-  // GlassKind.
-  @Column({ name: 'glass_kind', type: 'varchar', length: 20 })
-  glassKind: string;
+  // One glass (docs/glass_single_table_planing.md §3): platform or
+  // company, at most one set (CK_window_sections_glass). Both empty only
+  // on a window saved before the change (D11); the API needs one on save.
+  @Column({ name: 'glass_platform_id', type: 'uuid', nullable: true })
+  glassPlatformId: string | null;
 
-  @Column({ name: 'glass_platform_single_id', type: 'uuid', nullable: true })
-  glassPlatformSingleId: string | null;
-
-  @Column({ name: 'glass_company_single_id', type: 'uuid', nullable: true })
-  glassCompanySingleId: string | null;
-
-  @Column({
-    name: 'glass_platform_combination_id',
-    type: 'uuid',
-    nullable: true,
-  })
-  glassPlatformCombinationId: string | null;
-
-  @Column({
-    name: 'glass_company_combination_id',
-    type: 'uuid',
-    nullable: true,
-  })
-  glassCompanyCombinationId: string | null;
+  @Column({ name: 'glass_company_id', type: 'uuid', nullable: true })
+  glassCompanyId: string | null;
 
   // Fixed-only-by-Zod, not by a DB CHECK — see the migration's own
   // comment for why (a fixed section can't have one, but that rule

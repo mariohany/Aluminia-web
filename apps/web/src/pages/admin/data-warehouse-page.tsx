@@ -7,57 +7,51 @@ import {
   DEFAULT_SLIDING_RAILS,
   FACE_WIDTH_MAX_MM,
   isSlidingFrameProfile,
-  type CreateGlassInput,
   type CreateSystemBrandInput,
   type CreateSystemCatalogInput,
   type CreateSystemProfileInput,
 } from '@repo/types/lookups'
 import {
-  createGlassSchema,
   createSystemBrandSchema,
   createSystemCatalogSchema,
   createSystemProfileSchema,
-  updateGlassSchema,
   updateSystemBrandSchema,
   updateSystemCatalogSchema,
   updateSystemProfileSchema,
 } from '@repo/types/lookups'
+import { LookupScope, formatScopedRef } from '@repo/types/company-lookups'
 import * as lookupsApi from '@/lib/lookups-api'
 import {
-  useCreateGlassMutation,
   useCreateSystemBrandMutation,
   useCreateSystemCatalogMutation,
   useCreateSystemProfileMutation,
-  useDeleteGlassMutation,
   useDeleteSystemBrandMutation,
   useDeleteSystemCatalogMutation,
   useDeleteSystemProfileMutation,
   useColorsQuery,
-  useGlassCombinationsQuery,
   useGlassQuery,
   usePaintingPricesQuery,
   useLookupVersionQuery,
   useSystemBrandsQuery,
   useSystemCatalogsQuery,
   useSystemProfilesQuery,
-  useUpdateGlassMutation,
   useUpdateSystemBrandMutation,
   useUpdateSystemCatalogMutation,
   useUpdateSystemProfileMutation,
 } from '@/lib/lookups-queries'
 import { SLIDING_MAX_RAILS, SLIDING_MIN_RAILS } from '@repo/types/sliding'
 import { Badge } from '@/components/ui/badge'
-import { formatPrice } from '@/lib/price'
 import { cn } from '@/lib/utils'
 import { LookupTableSection } from '@/components/lookups/lookup-table-section'
 import { ProfileTypePill } from '@/components/lookups/profile-type-pill'
-import { GlassCombinationSection } from '@/components/lookups/glass-combination-editor'
+import { GlassSection } from '@/components/lookups/glass-section'
 import { ColorGridSection } from '@/components/lookups/color-grid-section'
 import { SystemsImportButton } from '@/components/admin/lookups/systems-import-button'
 import { PaintingPricesSection } from '@/components/lookups/painting-prices-section'
 
-// Order requested: systems (brand → catalog → profile), then glass and
-// its combinations, then colour (grid, then the merged brand+price tab)
+// Order requested: systems (brand → catalog → profile), then glass
+// (one table for every build-up, docs/glass_single_table_planing.md),
+// then colour (grid, then the merged brand+price tab)
 // — each table gets its own tab rather than being grouped under a
 // cluster. Brands and prices share one tab, "Painting prices", grouped
 // by brand within it, rather than two separate tabs.
@@ -66,7 +60,6 @@ const TABS = [
   'systemCatalogs',
   'systemProfiles',
   'glass',
-  'glassCombinations',
   'colors',
   'paintingPrices',
 ] as const
@@ -81,7 +74,6 @@ const TAB_ENTITIES: Record<Tab, LookupEntity[]> = {
   systemCatalogs: [LookupEntity.SYSTEM_CATALOG],
   systemProfiles: [LookupEntity.SYSTEM_PROFILE],
   glass: [LookupEntity.GLASS],
-  glassCombinations: [LookupEntity.GLASS_COMBINATION],
   colors: [LookupEntity.COLOR],
   paintingPrices: [LookupEntity.PAINT_BRAND, LookupEntity.PAINTING_PRICE],
 }
@@ -92,7 +84,6 @@ function useTabCounts(): Record<Tab, number | undefined> {
   const { data: systemCatalogs } = useSystemCatalogsQuery()
   const { data: systemProfiles } = useSystemProfilesQuery()
   const { data: glass } = useGlassQuery()
-  const { data: glassCombinations } = useGlassCombinationsQuery()
   const { data: colors } = useColorsQuery()
   const { data: paintingPrices } = usePaintingPricesQuery()
   return {
@@ -100,7 +91,6 @@ function useTabCounts(): Record<Tab, number | undefined> {
     systemCatalogs: systemCatalogs?.length,
     systemProfiles: systemProfiles?.length,
     glass: glass?.length,
-    glassCombinations: glassCombinations?.length,
     colors: colors?.length,
     paintingPrices: paintingPrices?.length,
   }
@@ -172,7 +162,6 @@ export function DataWarehousePage() {
         {tab === 'systemCatalogs' && <SystemCatalogsTab />}
         {tab === 'systemProfiles' && <SystemProfilesTab />}
         {tab === 'glass' && <GlassTab />}
-        {tab === 'glassCombinations' && <GlassCombinationSection />}
         {tab === 'colors' && <ColorGridSection />}
         {tab === 'paintingPrices' && <PaintingPricesSection />}
       </div>
@@ -181,56 +170,15 @@ export function DataWarehousePage() {
 }
 
 function GlassTab() {
-  const { t } = useTranslation('lookups')
-  const copy = t('bulk.copySuffix')
-
-  return (
-    <LookupTableSection
-      title={t('tables.glass')}
-      createLabel={t('createButtons.glass')}
-      emptyLabel={t('empty.glass')}
-      errorLabel={t('messages.error')}
-      createSchema={createGlassSchema}
-      updateSchema={updateGlassSchema}
-      createDefaults={{ name: '', thickness: 4, weightPerSqm: 10, pricePerSqm: 0 } as CreateGlassInput}
-      fields={[
-        { name: 'name', label: t('fields.name'), type: 'text' },
-        { name: 'thickness', label: t('fields.thickness'), type: 'number', min: 1 },
-        { name: 'weightPerSqm', label: t('fields.weightPerSqm'), type: 'number', step: 0.01, min: 0 },
-        { name: 'pricePerSqm', label: t('fields.pricePerSqm'), type: 'price' },
-      ]}
-      columns={[
-        { header: t('fields.name'), cell: (row) => row.name },
-        { header: t('fields.thickness'), cell: (row) => row.thickness },
-        { header: t('fields.weightPerSqm'), cell: (row) => row.weightPerSqm.toFixed(2) },
-        { header: t('fields.pricePerSqm'), cell: (row) => formatPrice(row.pricePerSqm) },
-      ]}
-      search={{
-        placeholder: t('search.glass'),
-        match: (row, query) => row.name.toLowerCase().includes(query.toLowerCase()),
-      }}
-      useList={useGlassQuery}
-      useCreate={useCreateGlassMutation}
-      useUpdate={useUpdateGlassMutation}
-      useDelete={useDeleteGlassMutation}
-      bulkDelete={lookupsApi.bulkDeleteGlass}
-      bulkDuplicate={lookupsApi.bulkDuplicateGlass}
-      duplicate={(row) => ({
-        name: `${row.name} ${copy}`,
-        thickness: row.thickness,
-        weightPerSqm: row.weightPerSqm,
-        pricePerSqm: row.pricePerSqm,
-      })}
-      toEditDefaults={(row) => ({
-        name: row.name,
-        thickness: row.thickness,
-        weightPerSqm: row.weightPerSqm,
-        pricePerSqm: row.pricePerSqm,
-      })}
-      rowLabel={(row) => row.name}
-      deleteWarning={t('deleteWarnings.glass')}
-    />
-  )
+  const { data: colors } = useColorsQuery()
+  // A platform glass can only use platform colours.
+  const colourOptions = (colors ?? []).map((c) => ({
+    value: formatScopedRef(LookupScope.PLATFORM, c.id),
+    label: c.code,
+    code: c.code,
+    hex: c.hex,
+  }))
+  return <GlassSection colourOptions={colourOptions} />
 }
 
 function SystemBrandsTab() {

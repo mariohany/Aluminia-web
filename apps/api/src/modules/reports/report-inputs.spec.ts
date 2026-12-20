@@ -160,7 +160,6 @@ describe('bar groups', () => {
             {
               faceKey: 'left|right|sill|top',
               openingType: null,
-              glassKind: 'single',
               glass: null,
               hasFlyScreen: false,
               sliding: null,

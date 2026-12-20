@@ -1,6 +1,5 @@
 import { SystemType } from '@repo/types/lookups';
 import {
-  GlassKind,
   HeadShape,
   HingedOpeningType,
   SectionKind,
@@ -34,7 +33,6 @@ function fixed(
     sashProfile: null,
     beadProfile,
     openingType: null,
-    glassKind: GlassKind.SINGLE,
     glass: 'platform:glass',
     hasFlyScreen: false,
     sliding: null,

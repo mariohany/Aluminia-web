@@ -109,10 +109,10 @@ interface MutationLike<TInput, TOutput> {
 
 // Config-driven CRUD block (table + create dialog + edit dialog + delete
 // confirm + bulk select/duplicate/delete) shared by the lookup entities
-// that are plain field-in/field-out forms (Glass, SystemBrand,
-// SystemCatalog, SystemProfile). GlassCombination is the one entity that
-// doesn't fit this shape — its item list needs a dedicated editor, not a
-// form generated from a field list — Color gets its own grid
+// that are plain field-in/field-out forms (SystemBrand, SystemCatalog,
+// SystemProfile). Glass doesn't fit this shape — its layers need a
+// dedicated dialog (GlassSection), not a form generated from a field
+// list — Color gets its own grid
 // presentation, and PaintBrand/PaintingPrice get a brand-grouped
 // accordion (PaintingPricesSection) instead of this flat table.
 //

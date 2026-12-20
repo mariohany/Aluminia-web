@@ -1,20 +1,13 @@
 import { z } from 'zod'
 import {
-  CombinationItemKind,
-  GlassGapType,
   ProfileType,
   SystemType,
-  alternatesSheetAndGap,
-  alternationIssue,
-  boundedBySheetIssue,
-  gapThicknessIssue,
-  gapThicknessMatchesType,
   slidingRailsSchema,
   faceWidthSchema,
-  startsAndEndsWithSheet,
   type BulkDeleteResult,
   type LookupVersion,
 } from '@repo/types/lookups'
+import type { GlassLayer } from '@repo/types/glass'
 
 // Phase 2 of Company Lookups (docs/company_lookups_planing.md) — a
 // manufacturer's own rows in the same 8 lookup categories as the shared
@@ -104,114 +97,15 @@ export interface CompanyPaintingPriceSummary {
 
 // ---- Glass cluster -----------------------------------------------------
 
-// No company-specific create/update schema — `createGlassSchema` /
-// `updateGlassSchema` already match; glass carries no parent reference.
+// Same write body as the platform (`writeGlassSchema`, @repo/types/glass):
+// layers only. A company glass's colours may be platform or company refs.
 
 export interface CompanyGlassSummary {
   id: string
   name: string
   thickness: number
   weightPerSqm: number
-  pricePerSqm: number
-  scope: typeof LookupScope.COMPANY
-  createdAt: string
-  updatedAt: string
-}
-
-// Same discriminated-union shape as lookups.ts's glassCombinationItemSchema,
-// with each of the three references (glass, colour, gap colour) widened
-// to a ScopedRef — a company combination may mix platform-owned and
-// company-owned glass/colours freely (planing doc, "Cross-scope
-// references").
-const companyGlassCombinationSheetSchema = z.object({
-  kind: z.literal(CombinationItemKind.SHEET),
-  glass: scopedRefSchema,
-  color: scopedRefSchema.nullable().optional(),
-})
-
-const companyGlassCombinationGapSchema = z.object({
-  kind: z.literal(CombinationItemKind.GAP),
-  gapType: z.enum([GlassGapType.LAMINATED, GlassGapType.SPACER]),
-  gapThickness: z.number().nonnegative(),
-  gapColor: scopedRefSchema.nullable().optional(),
-  isGeorgian: z.boolean().nullable().optional(),
-  columnsCount: z.number().int().positive().nullable().optional(),
-  rowsCount: z.number().int().positive().nullable().optional(),
-})
-
-export const companyGlassCombinationItemSchema = z.discriminatedUnion('kind', [
-  companyGlassCombinationSheetSchema,
-  companyGlassCombinationGapSchema,
-])
-export type CompanyGlassCombinationItemInput = z.infer<typeof companyGlassCombinationItemSchema>
-
-const companyGlassCombinationBaseSchema = z.object({
-  name: z.string().trim().min(1).max(255),
-  items: z
-    .array(companyGlassCombinationItemSchema)
-    .min(3, 'A combination needs at least two glass sheets (sheet, gap, sheet) — a single layer is not a combination.'),
-})
-
-// Reuses lookups.ts's three structural predicates (alternation,
-// sheet-bounding, gap-thickness-by-type) rather than redefining them —
-// see CombinationItemShapeInput's comment there for why that's safe.
-export const createCompanyGlassCombinationSchema = companyGlassCombinationBaseSchema
-  .refine((data) => startsAndEndsWithSheet(data.items), boundedBySheetIssue)
-  .refine((data) => alternatesSheetAndGap(data.items), alternationIssue)
-  .refine((data) => gapThicknessMatchesType(data.items), gapThicknessIssue)
-export type CreateCompanyGlassCombinationInput = z.infer<typeof createCompanyGlassCombinationSchema>
-
-export const updateCompanyGlassCombinationSchema = companyGlassCombinationBaseSchema
-  .partial()
-  .refine((data) => data.items === undefined || startsAndEndsWithSheet(data.items), boundedBySheetIssue)
-  .refine((data) => data.items === undefined || alternatesSheetAndGap(data.items), alternationIssue)
-  .refine((data) => data.items === undefined || gapThicknessMatchesType(data.items), gapThicknessIssue)
-export type UpdateCompanyGlassCombinationInput = z.infer<typeof updateCompanyGlassCombinationSchema>
-
-// Mirrors looseGlassCombinationSchema — bulk-duplicate's request body is
-// checked shape-only here too, with the real structural rules applied
-// per-item in the service (see lookups.ts's comment on the platform
-// version for why: one legacy/invalid item shouldn't 400 a whole batch).
-export const looseCompanyGlassCombinationSchema = z.object({
-  name: z.string().trim().min(1).max(255),
-  items: z.array(z.unknown()).min(1),
-})
-export type LooseCompanyGlassCombinationInput = z.infer<typeof looseCompanyGlassCombinationSchema>
-
-export interface CompanyGlassCombinationItemSheetSummary {
-  kind: typeof CombinationItemKind.SHEET
-  position: number
-  glass: ScopedRef
-  glassName: string | null
-  glassScope: LookupScope
-  glassThickness: number | null
-  color: ScopedRef | null
-  colorCode: string | null
-  colorScope: LookupScope | null
-}
-
-export interface CompanyGlassCombinationItemGapSummary {
-  kind: typeof CombinationItemKind.GAP
-  position: number
-  gapType: GlassGapType
-  gapThickness: number
-  gapColor: ScopedRef | null
-  colorCode: string | null
-  colorScope: LookupScope | null
-  isGeorgian: boolean | null
-  columnsCount: number | null
-  rowsCount: number | null
-}
-
-export type CompanyGlassCombinationItemSummary =
-  | CompanyGlassCombinationItemSheetSummary
-  | CompanyGlassCombinationItemGapSummary
-
-export interface CompanyGlassCombinationSummary {
-  id: string
-  name: string
-  totalThickness: number
-  items: CompanyGlassCombinationItemSummary[]
+  layers: GlassLayer[]
   scope: typeof LookupScope.COMPANY
   createdAt: string
   updatedAt: string
@@ -312,7 +206,6 @@ export interface CompanySystemProfileSummary {
 // (useMergedLookupSlice).
 export interface CompanyGlassLookups {
   glass: CompanyGlassSummary[]
-  combinations: CompanyGlassCombinationSummary[]
 }
 
 export interface CompanyColorLookups {

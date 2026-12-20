@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { CreateColorInput, CreateGlassInput, CreatePaintBrandInput, CreateSystemBrandInput, UpdateColorInput, UpdateGlassInput, UpdatePaintBrandInput, UpdateSystemBrandInput } from '@repo/types/lookups'
+import type { CreateColorInput, CreatePaintBrandInput, CreateSystemBrandInput, UpdateColorInput, UpdatePaintBrandInput, UpdateSystemBrandInput } from '@repo/types/lookups'
+import type { WriteGlassInput } from '@repo/types/glass'
 import type {
-  CreateCompanyGlassCombinationInput,
   CreateCompanyPaintingPriceInput,
   CreateCompanySystemCatalogInput,
   CreateCompanySystemProfileInput,
-  UpdateCompanyGlassCombinationInput,
   UpdateCompanyPaintingPriceInput,
   UpdateCompanySystemCatalogInput,
   UpdateCompanySystemProfileInput,
@@ -105,14 +104,14 @@ export function useDeleteCompanyPaintingPriceMutation(id: string) {
 export function useCreateCompanyGlassMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: CreateGlassInput) => api.createCompanyGlass(input),
+    mutationFn: (input: WriteGlassInput) => api.createCompanyGlass(input),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: companyGlassSliceKey }),
   })
 }
 export function useUpdateCompanyGlassMutation(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: UpdateGlassInput) => api.updateCompanyGlass(id, input),
+    mutationFn: (input: WriteGlassInput) => api.updateCompanyGlass(id, input),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: companyGlassSliceKey }),
   })
 }
@@ -120,29 +119,6 @@ export function useDeleteCompanyGlassMutation(id: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api.deleteCompanyGlass(id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: companyGlassSliceKey }),
-  })
-}
-
-// ---- GlassCombination ----
-export function useCreateCompanyGlassCombinationMutation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: CreateCompanyGlassCombinationInput) => api.createCompanyGlassCombination(input),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: companyGlassSliceKey }),
-  })
-}
-export function useUpdateCompanyGlassCombinationMutation(id: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: UpdateCompanyGlassCombinationInput) => api.updateCompanyGlassCombination(id, input),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: companyGlassSliceKey }),
-  })
-}
-export function useDeleteCompanyGlassCombinationMutation(id: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: () => api.deleteCompanyGlassCombination(id),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: companyGlassSliceKey }),
   })
 }

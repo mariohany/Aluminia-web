@@ -1,13 +1,12 @@
-import { CombinationItemKind, SystemType } from '@repo/types/lookups'
-import { GlassKind, HeadShape, SectionKind, type WindowPanelInput } from '@repo/types/windows'
+import { SystemType } from '@repo/types/lookups'
+import { glassGeorgian, glassTintRef } from '@repo/types/glass'
+import { HeadShape, SectionKind, type WindowPanelInput } from '@repo/types/windows'
 import { formatScopedRef } from '@repo/types/company-lookups'
 import {
   useMergedColorsQuery,
-  useMergedGlassCombinationsQuery,
   useMergedGlassQuery,
   useMergedSystemCatalogsQuery,
   useMergedSystemProfilesQuery,
-  type MergedGlassCombinationSummary,
   type MergedGlassSummary,
   type MergedSystemCatalogSummary,
   type MergedSystemProfileSummary,
@@ -111,7 +110,6 @@ export interface SectionInfo {
    * `sash` never being the source. */
   maxGlassAllowed: number | null
   currentGlass: MergedGlassSummary | undefined
-  currentCombination: MergedGlassCombinationSummary | undefined
 }
 
 /** The catalogue facts a panel's own options depend on — the design
@@ -211,7 +209,6 @@ export function useResolvedPanels(
   const profilesQuery = useMergedSystemProfilesQuery()
   const catalogsQuery = useMergedSystemCatalogsQuery()
   const glassQuery = useMergedGlassQuery()
-  const combinationsQuery = useMergedGlassCombinationsQuery()
   const colorsQuery = useMergedColorsQuery()
 
   const hexFor = (ref: string | null | undefined): string | null =>
@@ -248,30 +245,15 @@ export function useResolvedPanels(
       const kindMaxGlassThickness =
         section.kind === SectionKind.OPENING ? sashMaxGlassThickness : beadMaxGlassThickness
 
-      const currentGlass =
-        section.glassKind === GlassKind.SINGLE
-          ? glassQuery.data?.find((g) => formatScopedRef(g.scope, g.id) === section.glass)
-          : undefined
-      const currentCombination =
-        section.glassKind === GlassKind.COMBINATION
-          ? combinationsQuery.data?.find((c) => formatScopedRef(c.scope, c.id) === section.glass)
-          : undefined
-
-      // Only a combination's sheets can reference a real Color — reflect
-      // whichever sheet in the build-up has one set (first found).
-      const coloredSheet = currentCombination?.items.find(
-        (item) => item.kind === CombinationItemKind.SHEET && item.colorCode,
-      )
-      let georgianGrid: { columns: number; rows: number } | null = null
-      for (const item of currentCombination?.items ?? []) {
-        if (item.kind === CombinationItemKind.GAP && item.isGeorgian && item.columnsCount && item.rowsCount) {
-          georgianGrid = { columns: item.columnsCount, rows: item.rowsCount }
-          break
-        }
-      }
-      const glassHex = coloredSheet
-        ? (colorsQuery.data?.find((c) => c.code === coloredSheet.colorCode)?.hex ?? null)
-        : null
+      // One glass of any build-up (docs/glass_single_table_planing.md):
+      // the drawing tints it with its first coloured sheet and draws the
+      // first Georgian spacer's bars.
+      const currentGlass = section.glass
+        ? glassQuery.data?.find((g) => formatScopedRef(g.scope, g.id) === section.glass)
+        : undefined
+      const georgian = currentGlass ? glassGeorgian(currentGlass.layers) : null
+      const georgianGrid = georgian ? { columns: georgian.columns, rows: georgian.rows } : null
+      const glassHex = currentGlass ? hexFor(glassTintRef(currentGlass.layers)) : null
 
       sectionInfos.push({
         sash,
@@ -280,7 +262,6 @@ export function useResolvedPanels(
         beadMaxGlassThickness,
         maxGlassAllowed: kindMaxGlassThickness !== null ? kindMaxGlassThickness - BEAD_ALLOWANCE_MM : null,
         currentGlass,
-        currentCombination,
       })
       sectionRenders.push({
         faceKey: section.faceKey,
@@ -404,7 +385,7 @@ export function useWindowIssues(panels: WindowPanelDetail[]): WindowIssue[] {
           sashProfile: sectionInfo?.sash,
           beadProfile: sectionInfo?.bead,
           hasGlass: !!section.glass,
-          glassThickness: sectionInfo?.currentGlass?.thickness ?? sectionInfo?.currentCombination?.totalThickness ?? null,
+          glassThickness: sectionInfo?.currentGlass?.thickness ?? null,
           maxGlassAllowed: sectionInfo?.maxGlassAllowed ?? null,
           sashWeightKg: null,
           maxSashWeight: info.maxSashWeight,

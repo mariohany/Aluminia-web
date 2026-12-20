@@ -25,6 +25,8 @@ import { DropReportCache1792450000000 } from './1792450000000-DropReportCache';
 import { AddCompanyLookupVersions1792460000000 } from './1792460000000-AddCompanyLookupVersions';
 import { AddCompanyProfileFaceWidth1792700000001 } from './1792700000001-AddCompanyProfileFaceWidth';
 import { AddCompanyProfileEta1793400000000 } from './1793400000000-AddCompanyProfileEta';
+import { AddWindowThermalBreak1794100000000 } from './1794100000000-AddWindowThermalBreak';
+import { CompanyGlassSingleTable1794200000000 } from './1794200000000-CompanyGlassSingleTable';
 
 /**
  * The tenant migration track, explicitly ordered.
@@ -65,6 +67,8 @@ export const tenantMigrations: Array<new () => MigrationInterface> = [
   AddCompanyLookupVersions1792460000000,
   AddCompanyProfileFaceWidth1792700000001,
   AddCompanyProfileEta1793400000000,
+  AddWindowThermalBreak1794100000000,
+  CompanyGlassSingleTable1794200000000,
 ];
 
 /** TypeORM records applied migrations as `{timestamp}-{ClassName}`. */

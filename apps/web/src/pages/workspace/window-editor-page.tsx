@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Check, Loader2, Lock } from 'lucide-react'
 import {
-  GlassKind,
   HeadShape,
   HingedOpeningType,
   SectionKind,
@@ -28,7 +27,6 @@ import { apiErrorMessage } from '@/lib/api-client'
 import {
   useLookupsStatus,
   useMergedColorsQuery,
-  useMergedGlassCombinationsQuery,
   useMergedGlassQuery,
   useMergedSystemCatalogsQuery,
   useMergedSystemProfilesQuery,
@@ -98,7 +96,7 @@ import {
   type PanelLightsContext,
 } from '@repo/geometry/panel-lights'
 import { resolveProfileMetrics } from '@repo/geometry/profile-metrics'
-import { collectPanelIssues, collectWindowIssues, computeSashWeightKg, resolveGlassWeightPerSqm, type TranslatedIssue } from '@/lib/window-weight'
+import { collectPanelIssues, collectWindowIssues, computeSashWeightKg, type TranslatedIssue } from '@/lib/window-weight'
 import { usePlanGate } from '@/lib/plan-gate'
 import {
   AlertDialog,
@@ -225,7 +223,6 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
   const profilesQuery = useMergedSystemProfilesQuery()
   const catalogsQuery = useMergedSystemCatalogsQuery()
   const glassQuery = useMergedGlassQuery()
-  const combinationsQuery = useMergedGlassCombinationsQuery()
   const colorsQuery = useMergedColorsQuery()
   const lookupsStatus = useLookupsStatus()
 
@@ -262,6 +259,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
       panels: getValues('panels') as WindowPanelInput[],
       location: getValues('location'),
       notes: getValues('notes'),
+      isThermalBreak: getValues('isThermalBreak') ?? false,
       originOffsetMm,
     })
   const takeView = (): EditorView => ({ selectedPartId, activePanelIndex, activeSectionIndex, selectedPanelIndices })
@@ -289,12 +287,36 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
   // always sees the latest one without re-subscribing the listener.
   const commitPanelsFromEffect = useEffectEvent(commitPanels)
 
-  // The other four doors — same rule as `commitPanels`: every edit to
+  // The other four doors (plus `commitThermalBreak` below) — same rule as `commitPanels`: every edit to
   // these fields goes through here, or it bypasses undo history.
   const commitField = <K extends 'name' | 'quantity' | 'location' | 'notes'>(field: K, value: CreateWindowInput[K]) => {
     const before = takeSnapshot()
     setValue(field, value as never, { shouldValidate: true, shouldDirty: true })
     history.record(FIELD_LABELS[field], before, { ...before, [field]: structuredClone(value) }, takeView())
+  }
+
+  // The sixth door: the window's thermal break. Turning it off clears
+  // the colours of any panel whose two sides differ (Mario 2026-11-07:
+  // the user picks one colour again) — one undo step with the flag.
+  const commitThermalBreak = (on: boolean) => {
+    const before = takeSnapshot()
+    const current = getValues('panels') as WindowPanelInput[]
+    // Turning it on: a panel saved with only one side (older windows)
+    // shows that colour on both, as the reports already read it.
+    const next = on
+      ? current.map((p) =>
+          !p.interiorColor !== !p.exteriorColor
+            ? { ...p, interiorColor: p.interiorColor ?? p.exteriorColor, exteriorColor: p.exteriorColor ?? p.interiorColor }
+            : p,
+        )
+      : current.map((p) =>
+          p.interiorColor && p.exteriorColor && p.interiorColor !== p.exteriorColor
+            ? { ...p, interiorColor: null, exteriorColor: null }
+            : p,
+        )
+    setValue('isThermalBreak', on, { shouldValidate: true, shouldDirty: true })
+    if (next !== current) setValue('panels', next, { shouldValidate: true, shouldDirty: true })
+    history.record('changeThermalBreak', before, { ...before, isThermalBreak: on, panels: structuredClone(next) }, takeView())
   }
 
   // `WindowEditor` is remounted (via the `key` on `windowId` above)
@@ -357,6 +379,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
             ),
             location: editingWindow.location,
             notes: editingWindow.notes,
+            isThermalBreak: editingWindow.isThermalBreak,
           }
         : emptyWindow(projectId, project?.favoriteFrameProfile ?? null),
     )
@@ -444,6 +467,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
 
   const panels = watch('panels') as WindowPanelInput[]
   const quantity = watch('quantity')
+  const isThermalBreak = watch('isThermalBreak') ?? false
 
   // ---- Per-panel catalogue resolution --------------------------------
   //
@@ -1070,23 +1094,12 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
     .filter((p) => p.profileType === ProfileType.TRANSOM && p.catalog === attachInfo?.frame?.catalog)
     .sort((a, b) => a.profileNo.localeCompare(b.profileNo))
 
-  const glassOptions = [
-    ...(glassQuery.data ?? [])
-      .filter((g) => activeSectionInfo?.maxGlassAllowed != null && g.thickness <= activeSectionInfo.maxGlassAllowed)
-      .map((g) => ({
-        value: `${GlassKind.SINGLE}|${formatScopedRef(g.scope, g.id)}`,
-        label: `${g.name} — ${g.thickness} mm`,
-        scope: g.scope,
-      })),
-    ...(combinationsQuery.data ?? [])
-      .filter((c) => activeSectionInfo?.maxGlassAllowed != null && c.totalThickness <= activeSectionInfo.maxGlassAllowed)
-      .map((c) => ({
-        value: `${GlassKind.COMBINATION}|${formatScopedRef(c.scope, c.id)}`,
-        label: `${c.name} — ${c.totalThickness} mm`,
-        scope: c.scope,
-      })),
-  ]
-  const glassValue = activeSection?.glass ? `${activeSection.glassKind}|${activeSection.glass}` : ''
+  // One list for every build-up; the generated name already carries
+  // the thickness ("Double 28 mm · …").
+  const glassOptions = (glassQuery.data ?? [])
+    .filter((g) => activeSectionInfo?.maxGlassAllowed != null && g.thickness <= activeSectionInfo.maxGlassAllowed)
+    .map((g) => ({ value: formatScopedRef(g.scope, g.id), label: g.name, scope: g.scope }))
+  const glassValue = activeSection?.glass ?? ''
 
   // The active SECTION's own weight estimate, for the options column's
   // weight line. Recomputed here rather than plucked out of
@@ -1096,15 +1109,10 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
     (p) => p.panelIndex === activePanelIndex && p.kind === 'sash' && p.sectionIndex === activeSectionIndex,
   )
   const activeSashWeightKg =
-    activeSectionInfo?.sash && (activeSectionInfo.currentGlass ?? activeSectionInfo.currentCombination) && activeSashPart
+    activeSectionInfo?.sash && activeSectionInfo.currentGlass && activeSashPart
       ? computeSashWeightKg({
           rectMm: activeSashPart.rectMm,
-          glassWeightPerSqm: resolveGlassWeightPerSqm(
-            activeSection.glassKind,
-            activeSectionInfo.currentGlass,
-            activeSectionInfo.currentCombination,
-            glassQuery.data ?? [],
-          ),
+          glassWeightPerSqm: activeSectionInfo.currentGlass.weightPerSqm,
           sashProfile: activeSectionInfo.sash,
           head: activeSashPart.head,
         })
@@ -1413,17 +1421,11 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
         const sashPartIds = sectionParts.filter((p) => p.kind === 'sash').map((p) => p.id)
         const glassPartIds = sectionParts.filter((p) => p.kind === 'glass').map((p) => p.id)
         const flyScreenPartId = sectionParts.find((p) => p.kind === 'flyScreen')?.id ?? null
-        const glassWeightPerSqm = resolveGlassWeightPerSqm(
-          section.glassKind,
-          sectionInfo?.currentGlass,
-          sectionInfo?.currentCombination,
-          glassQuery.data ?? [],
-        )
         const sashWeightKg =
-          sectionInfo?.sash && (sectionInfo.currentGlass ?? sectionInfo.currentCombination) && sashPart
+          sectionInfo?.sash && sectionInfo.currentGlass && sashPart
             ? computeSashWeightKg({
                 rectMm: sashPart.rectMm,
-                glassWeightPerSqm,
+                glassWeightPerSqm: sectionInfo.currentGlass.weightPerSqm,
                 sashProfile: sectionInfo.sash,
                 head: sashPart.head,
               })
@@ -1435,7 +1437,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
           sashProfile: sectionInfo?.sash,
           beadProfile: sectionInfo?.bead,
           hasGlass: !!section.glass,
-          glassThickness: sectionInfo?.currentGlass?.thickness ?? sectionInfo?.currentCombination?.totalThickness ?? null,
+          glassThickness: sectionInfo?.currentGlass?.thickness ?? null,
           maxGlassAllowed: sectionInfo?.maxGlassAllowed ?? null,
           sashWeightKg,
           maxSashWeight: info.maxSashWeight,
@@ -1612,6 +1614,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
     setValue('panels', snapshot.panels, options)
     setValue('location', snapshot.location, options)
     setValue('notes', snapshot.notes, options)
+    setValue('isThermalBreak', snapshot.isThermalBreak, options)
     setOriginOffsetMm(snapshot.originOffsetMm)
 
     // The view is from when the step was made — clamp it to what the
@@ -2245,6 +2248,11 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
                     )
                   }}
                   headShapeAllowed={canHaveArchedHead({ isDoor: activePanel.isDoor, systemType: activeInfo.systemType })}
+                  isThermalBreak={isThermalBreak}
+                  onThermalBreakChange={commitThermalBreak}
+                  onColorChange={(value) =>
+                    updateActivePanel({ interiorColor: value as ScopedRef | null, exteriorColor: value as ScopedRef | null }, 'changeColor')
+                  }
                   interiorColor={activePanel.interiorColor ?? null}
                   exteriorColor={activePanel.exteriorColor ?? null}
                   onInteriorColorChange={(value) => updateActivePanel({ interiorColor: value as ScopedRef | null }, 'changeColor')}
@@ -2287,7 +2295,7 @@ function WindowEditor({ projectId, windowId }: { projectId: string; windowId?: s
                     onSlidingLayoutChange: setSlidingLayout,
                     glassValue,
                     glassOptions,
-                    onGlassChange: (kind, ref) => updateActiveSection({ glassKind: kind, glass: ref }, 'changeGlass'),
+                    onGlassChange: (ref) => updateActiveSection({ glass: ref }, 'changeGlass'),
                     maxGlassAllowed: activeSectionInfo?.maxGlassAllowed ?? null,
                     sashMaxGlassThickness: activeSectionInfo?.sashMaxGlassThickness ?? null,
                     beadMaxGlassThickness: activeSectionInfo?.beadMaxGlassThickness ?? null,
@@ -2430,6 +2438,7 @@ interface EditorSnapshot {
   panels: WindowPanelInput[]
   location: CreateWindowInput['location']
   notes: CreateWindowInput['notes']
+  isThermalBreak: boolean
   originOffsetMm: { x: number; y: number }
 }
 
@@ -2457,6 +2466,7 @@ type EditLabel =
   | 'changeFlyScreen'
   | 'changeGlass'
   | 'changeColor'
+  | 'changeThermalBreak'
   | 'changeDoor'
   | 'changeHeadShape'
   | 'changeHeadRise'
@@ -2492,6 +2502,7 @@ function emptyWindow(projectId: string, favoriteFrameProfile?: string | null): C
     panels: [emptyPanel(favoriteFrameProfile)],
     location: null,
     notes: null,
+    isThermalBreak: false,
   }
 }
 
@@ -2521,7 +2532,6 @@ function emptyPanel(favoriteFrameProfile?: string | null): WindowPanelInput {
         sashProfile: null,
         beadProfile: '' as ScopedRef,
         openingType: null,
-        glassKind: GlassKind.SINGLE,
         glass: '' as ScopedRef,
         hasFlyScreen: false,
         // No frame picked yet ⇒ no system yet ⇒ no sliding layout; the

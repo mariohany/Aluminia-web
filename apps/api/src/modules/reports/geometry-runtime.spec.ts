@@ -1,5 +1,5 @@
 import { SystemType } from '@repo/types/lookups';
-import { GlassKind, HeadShape, SectionKind } from '@repo/types/windows';
+import { HeadShape, SectionKind } from '@repo/types/windows';
 import type { WindowPanelInput } from '@repo/types/windows';
 import { panelLayoutInput } from '@repo/geometry/panel-geometry';
 import {
@@ -20,7 +20,6 @@ describe('@repo/geometry on the API', () => {
     sashProfile: null,
     beadProfile: null,
     openingType: null,
-    glassKind: GlassKind.SINGLE,
     glass: 'platform:glass',
     hasFlyScreen: false,
     sliding: null,

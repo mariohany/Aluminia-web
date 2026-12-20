@@ -15,6 +15,7 @@ import { PropertyGroup } from '@/components/workspace/inspector/property-group'
 import { PropertyRow, PropertyText } from '@/components/workspace/inspector/property-row'
 import { PropertyNumber, PropertySegment, PropertySwitch } from '@/components/workspace/inspector/property-controls'
 import { ColourList, PickerPopover, Swatch } from '@/components/workspace/inspector/picker-popover'
+import { Checkbox } from '@/components/ui/checkbox'
 import type { WindowPartPanelProps } from '@/components/workspace/window-part-panel'
 
 const HEAD_SHAPE_OPTIONS: HeadShape[] = [HeadShape.FLAT, HeadShape.ROUND, HeadShape.SEGMENTAL, HeadShape.GOTHIC]
@@ -197,8 +198,19 @@ export function PanelInspector({ props, issues }: { props: WindowPartPanelProps;
       </PropertyGroup>
 
       <PropertyGroup id="panel.finish" title={t('windowDialog.inspector.groups.finish')}>
-        {colourRow('panel-interior-color', t('windowDialog.inspector.rows.interior'), props.interiorColor, props.onInteriorColorChange)}
-        {colourRow('panel-exterior-color', t('windowDialog.inspector.rows.exterior'), props.exteriorColor, props.onExteriorColorChange)}
+        {/* The thermal break is the WINDOW's (Mario 2026-11-07), shown on
+            every panel. Off = one colour on both sides. */}
+        <PropertyRow label={t('windowDialog.inspector.rows.thermalBreak')} htmlFor="panel-thermal-break">
+          <Checkbox id="panel-thermal-break" checked={props.isThermalBreak} onCheckedChange={(v) => props.onThermalBreakChange(v === true)} />
+        </PropertyRow>
+        {props.isThermalBreak ? (
+          <>
+            {colourRow('panel-interior-color', t('windowDialog.inspector.rows.interior'), props.interiorColor, props.onInteriorColorChange)}
+            {colourRow('panel-exterior-color', t('windowDialog.inspector.rows.exterior'), props.exteriorColor, props.onExteriorColorChange)}
+          </>
+        ) : (
+          colourRow('panel-color', t('windowDialog.inspector.rows.color'), props.interiorColor ?? props.exteriorColor, props.onColorChange)
+        )}
       </PropertyGroup>
 
       {/* One divider profile for the whole panel (sections_planing.md

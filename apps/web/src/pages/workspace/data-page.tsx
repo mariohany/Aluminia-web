@@ -6,15 +6,13 @@ import {
   DEFAULT_SLIDING_RAILS,
   FACE_WIDTH_MAX_MM,
   isSlidingFrameProfile,
-  createGlassSchema,
   createSystemBrandSchema,
-  updateGlassSchema,
   updateSystemBrandSchema,
-  type CreateGlassInput,
   type CreateSystemBrandInput,
 } from '@repo/types/lookups'
 import {
   LookupScope,
+  formatScopedRef,
   createCompanySystemCatalogSchema,
   createCompanySystemProfileSchema,
   updateCompanySystemCatalogSchema,
@@ -26,24 +24,20 @@ import { SLIDING_MAX_RAILS, SLIDING_MIN_RAILS } from '@repo/types/sliding'
 import * as companyLookupsApi from '@/lib/company-lookups-api'
 import {
   useCreateCompanyColorMutation,
-  useCreateCompanyGlassMutation,
   useCreateCompanySystemBrandMutation,
   useCreateCompanySystemCatalogMutation,
   useCreateCompanySystemProfileMutation,
   useDeleteCompanyColorMutation,
-  useDeleteCompanyGlassMutation,
   useDeleteCompanySystemBrandMutation,
   useDeleteCompanySystemCatalogMutation,
   useDeleteCompanySystemProfileMutation,
   useUpdateCompanyColorMutation,
-  useUpdateCompanyGlassMutation,
   useUpdateCompanySystemBrandMutation,
   useUpdateCompanySystemCatalogMutation,
   useUpdateCompanySystemProfileMutation,
 } from '@/lib/company-lookups-queries'
 import {
   useMergedColorsQuery,
-  useMergedGlassCombinationsQuery,
   useMergedGlassQuery,
   useMergedPaintBrandsQuery,
   useMergedPaintingPricesQuery,
@@ -53,10 +47,9 @@ import {
 } from '@/lib/lookup-merge'
 import { LookupTableSection } from '@/components/lookups/lookup-table-section'
 import { ProfileTypePill } from '@/components/lookups/profile-type-pill'
-import { GlassCombinationSection } from '@/components/lookups/glass-combination-editor'
+import { GlassSection } from '@/components/lookups/glass-section'
 import { ColorGridSection } from '@/components/lookups/color-grid-section'
 import { PaintingPricesSection } from '@/components/lookups/painting-prices-section'
-import { formatPrice } from '@/lib/price'
 import { cn } from '@/lib/utils'
 
 // Phase 2 (docs/company_lookups_planing.md): every tab now shows the
@@ -69,7 +62,6 @@ const TABS = [
   'systemCatalogs',
   'systemProfiles',
   'glass',
-  'glassCombinations',
   'colors',
   'paintingPrices',
 ] as const
@@ -126,7 +118,6 @@ export function DataPage() {
         {tab === 'systemCatalogs' && <SystemCatalogsTab />}
         {tab === 'systemProfiles' && <SystemProfilesTab />}
         {tab === 'glass' && <GlassTab />}
-        {tab === 'glassCombinations' && <GlassCombinationsTab />}
         {tab === 'colors' && <ColorsTab />}
         {tab === 'paintingPrices' && <PaintingPricesTab />}
       </div>
@@ -136,64 +127,21 @@ export function DataPage() {
 
 function GlassTab() {
   const { t } = useTranslation('lookups')
-  const copy = t('bulk.copySuffix')
-
+  const { data: colors } = useMergedColorsQuery()
+  const colourOptions = (colors ?? []).map((c) => ({
+    value: formatScopedRef(c.scope, c.id),
+    label: c.scope === LookupScope.COMPANY ? `${c.code} · ${t('scope.ours')}` : c.code,
+    code: c.code,
+    hex: c.hex,
+  }))
   return (
-    <LookupTableSection
-      title={t('tables.glass')}
-      createLabel={t('createButtons.glass')}
-      emptyLabel={t('empty.glass')}
-      errorLabel={t('messages.error')}
-      createSchema={createGlassSchema}
-      updateSchema={updateGlassSchema}
-      createDefaults={{ name: '', thickness: 4, weightPerSqm: 10, pricePerSqm: 0 } as CreateGlassInput}
-      fields={[
-        { name: 'name', label: t('fields.name'), type: 'text' },
-        { name: 'thickness', label: t('fields.thickness'), type: 'number', min: 1 },
-        { name: 'weightPerSqm', label: t('fields.weightPerSqm'), type: 'number', step: 0.01, min: 0 },
-        { name: 'pricePerSqm', label: t('fields.pricePerSqm'), type: 'price' },
-      ]}
-      columns={[
-        { header: t('fields.name'), cell: (row) => row.name },
-        { header: t('fields.thickness'), cell: (row) => row.thickness },
-        { header: t('fields.weightPerSqm'), cell: (row) => row.weightPerSqm.toFixed(2) },
-        { header: t('fields.pricePerSqm'), cell: (row) => formatPrice(row.pricePerSqm) },
-      ]}
-      search={{
-        placeholder: t('search.glass'),
-        match: (row, query) => row.name.toLowerCase().includes(query.toLowerCase()),
-      }}
+    <GlassSection
+      useList={useMergedGlassQuery}
+      colourOptions={colourOptions}
+      scoped
       rowScope={(row) => row.scope}
       canEdit={isCompanyRow}
-      copyToScope={{
-        label: t('scope.copyToOurs'),
-        toDefaults: (row) => ({
-          name: `${row.name} ${copy}`,
-          thickness: row.thickness,
-          weightPerSqm: row.weightPerSqm,
-          pricePerSqm: row.pricePerSqm,
-        }),
-      }}
-      useList={useMergedGlassQuery}
-      useCreate={useCreateCompanyGlassMutation}
-      useUpdate={useUpdateCompanyGlassMutation}
-      useDelete={useDeleteCompanyGlassMutation}
-      bulkDelete={companyLookupsApi.bulkDeleteCompanyGlass}
-      bulkDuplicate={companyLookupsApi.bulkDuplicateCompanyGlass}
-      duplicate={(row) => ({
-        name: `${row.name} ${copy}`,
-        thickness: row.thickness,
-        weightPerSqm: row.weightPerSqm,
-        pricePerSqm: row.pricePerSqm,
-      })}
-      toEditDefaults={(row) => ({
-        name: row.name,
-        thickness: row.thickness,
-        weightPerSqm: row.weightPerSqm,
-        pricePerSqm: row.pricePerSqm,
-      })}
-      rowLabel={(row) => row.name}
-      deleteWarning={t('deleteWarnings.glass')}
+      copyToScope={{ label: t('scope.copyToOurs') }}
     />
   )
 }
@@ -528,23 +476,6 @@ function SystemProfilesTab() {
         faceWidthMm: row.faceWidthMm,
       })}
       rowLabel={(row) => row.profileNo}
-    />
-  )
-}
-
-function GlassCombinationsTab() {
-  const { t } = useTranslation('lookups')
-  const { data: glass } = useMergedGlassQuery()
-  const { data: colors } = useMergedColorsQuery()
-  return (
-    <GlassCombinationSection
-      useList={useMergedGlassCombinationsQuery}
-      useGlassList={() => ({ data: glass })}
-      useColorList={() => ({ data: colors })}
-      scoped
-      rowScope={(row) => row.scope}
-      canEdit={isCompanyRow}
-      copyToScope={{ label: t('scope.copyToOurs') }}
     />
   )
 }

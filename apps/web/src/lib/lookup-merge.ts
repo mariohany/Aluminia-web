@@ -1,9 +1,6 @@
 import { useMemo } from 'react'
-import { CombinationItemKind } from '@repo/types/lookups'
 import type {
   ColorSummary,
-  GlassCombinationItemSummary,
-  GlassCombinationSummary,
   GlassSummary,
   PaintBrandSummary,
   PaintingPriceSummary,
@@ -14,8 +11,6 @@ import type {
 import { LookupScope, formatScopedRef } from '@repo/types/company-lookups'
 import type {
   CompanyColorSummary,
-  CompanyGlassCombinationItemSummary,
-  CompanyGlassCombinationSummary,
   CompanyGlassSummary,
   CompanyPaintBrandSummary,
   CompanyPaintingPriceSummary,
@@ -49,11 +44,6 @@ export type MergedSystemBrandSummary = SystemBrandSummary & { scope: LookupRowSc
 export type MergedPaintingPriceSummary = Omit<CompanyPaintingPriceSummary, 'scope'> & { scope: LookupRowScope }
 export type MergedSystemCatalogSummary = Omit<CompanySystemCatalogSummary, 'scope'> & { scope: LookupRowScope }
 export type MergedSystemProfileSummary = Omit<CompanySystemProfileSummary, 'scope'> & { scope: LookupRowScope }
-export type MergedGlassCombinationItemSummary = CompanyGlassCombinationItemSummary
-export type MergedGlassCombinationSummary = Omit<CompanyGlassCombinationSummary, 'scope' | 'items'> & {
-  scope: LookupRowScope
-  items: MergedGlassCombinationItemSummary[]
-}
 
 const platformColorToMerged = (row: ColorSummary): MergedColorSummary => ({ ...row, scope: LookupScope.PLATFORM })
 const companyColorToMerged = (row: CompanyColorSummary): MergedColorSummary => ({ ...row, scope: LookupScope.COMPANY })
@@ -88,51 +78,6 @@ const companyPriceToMerged = (row: CompanyPaintingPriceSummary): MergedPaintingP
 
 const platformGlassToMerged = (row: GlassSummary): MergedGlassSummary => ({ ...row, scope: LookupScope.PLATFORM })
 const companyGlassToMerged = (row: CompanyGlassSummary): MergedGlassSummary => ({ ...row, scope: LookupScope.COMPANY })
-
-// Exported: glass-combination-editor.tsx's admin (platform-only) default
-// `useList` wraps admin's plain query through this same transform, so a
-// combination's ScopedRef-shaped items are always the internal shape the
-// editor works with — see that file's comment.
-export function platformComboItemToMerged(item: GlassCombinationItemSummary): MergedGlassCombinationItemSummary {
-  if (item.kind === CombinationItemKind.SHEET) {
-    return {
-      kind: CombinationItemKind.SHEET,
-      position: item.position,
-      glass: formatScopedRef(LookupScope.PLATFORM, item.glassId),
-      glassName: item.glassName,
-      glassScope: LookupScope.PLATFORM,
-      glassThickness: item.glassThickness,
-      color: item.colorId ? formatScopedRef(LookupScope.PLATFORM, item.colorId) : null,
-      colorCode: item.colorCode,
-      colorScope: item.colorId ? LookupScope.PLATFORM : null,
-    }
-  }
-  return {
-    kind: CombinationItemKind.GAP,
-    position: item.position,
-    gapType: item.gapType,
-    gapThickness: item.gapThickness,
-    gapColor: item.gapColorId ? formatScopedRef(LookupScope.PLATFORM, item.gapColorId) : null,
-    colorCode: item.colorCode,
-    colorScope: item.gapColorId ? LookupScope.PLATFORM : null,
-    isGeorgian: item.isGeorgian,
-    columnsCount: item.columnsCount,
-    rowsCount: item.rowsCount,
-  }
-}
-export const platformComboToMerged = (row: GlassCombinationSummary): MergedGlassCombinationSummary => ({
-  id: row.id,
-  name: row.name,
-  totalThickness: row.totalThickness,
-  items: row.items.map(platformComboItemToMerged),
-  scope: LookupScope.PLATFORM,
-  createdAt: row.createdAt,
-  updatedAt: row.updatedAt,
-})
-const companyComboToMerged = (row: CompanyGlassCombinationSummary): MergedGlassCombinationSummary => ({
-  ...row,
-  scope: LookupScope.COMPANY,
-})
 
 const platformSystemBrandToMerged = (row: SystemBrandSummary): MergedSystemBrandSummary => ({
   ...row,
@@ -248,20 +193,6 @@ export function useMergedGlassQuery(): MergedResult<MergedGlassSummary> {
   return { data, isLoading: platform.isLoading || company.isLoading, isError: platform.isError || company.isError }
 }
 
-export function useMergedGlassCombinationsQuery(): MergedResult<MergedGlassCombinationSummary> {
-  useLookupFreshness()
-  const platform = useGlassSliceQuery()
-  const company = useCompanyGlassSliceQuery()
-  const data = useMemo(() => {
-    if (!platform.data || !company.data) return undefined
-    return [
-      ...platform.data.data.combinations.map(platformComboToMerged),
-      ...company.data.data.combinations.map(companyComboToMerged),
-    ]
-  }, [platform.data, company.data])
-  return { data, isLoading: platform.isLoading || company.isLoading, isError: platform.isError || company.isError }
-}
-
 export function useMergedSystemBrandsQuery(): MergedResult<MergedSystemBrandSummary> {
   useLookupFreshness()
   const platform = useSystemsSliceQuery()
@@ -316,7 +247,6 @@ export function useLookupsStatus(): LookupsStatus {
     useMergedSystemProfilesQuery(),
     useMergedSystemCatalogsQuery(),
     useMergedGlassQuery(),
-    useMergedGlassCombinationsQuery(),
     useMergedColorsQuery(),
   ]
   if (lists.some((list) => list.isError)) return 'failed'

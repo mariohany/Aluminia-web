@@ -6,8 +6,7 @@ import type { EntityManager } from 'typeorm';
 // failing the whole batch), just against the request's tenant
 // `EntityManager` (from `tenantContext.run()`) instead of a queryRunner
 // pulled straight off a DataSource. Every company_* FK in the migration
-// is ON DELETE RESTRICT except glass_combination -> glass_combination_item,
-// matching the platform schema's own shape.
+// is ON DELETE RESTRICT, matching the platform schema's own shape.
 export async function findBlockedIds(
   manager: EntityManager,
   ids: string[],

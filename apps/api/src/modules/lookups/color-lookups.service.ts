@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import type {
@@ -21,16 +25,16 @@ import { PaintingPrice } from '../../database/control-plane/entities/painting-pr
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { translatePostgresError } from './pg-error.util';
 import { parseColorWorkbook, type ParsedColorRow } from './color-import.util';
-import { findBlockedIds } from './lookup-version.util';
+import { colorRefsUsedInGlassLayers } from './glass-layer-usage.util';
+import { TenantUsageService } from './tenant-usage.service';
 import { rollbackQuietly } from '../../database/rollback';
 
 // Single-table writes, not wrapped in an explicit transaction: same
 // accepted-risk tradeoff already made in CompaniesService.create() for
 // provisioning — an audit-log write lagging a successful data write by
 // one statement is a narrow risk, not worth a queryRunner per entity
-// here. GlassLookupsService.saveCombination is the exception, because a
-// combination's item list genuinely needs multi-statement atomicity —
-// importColors() below is a second exception, for the same reason.
+// here. importColors() below is the exception: it genuinely needs
+// multi-statement atomicity.
 @Injectable()
 export class ColorLookupsService {
   constructor(
@@ -40,8 +44,24 @@ export class ColorLookupsService {
     private readonly brands: Repository<PaintBrand>,
     @InjectRepository(PaintingPrice)
     private readonly prices: Repository<PaintingPrice>,
+    private readonly tenantUsage: TenantUsageService,
     private readonly auditLog: AuditLogService,
   ) {}
+
+  // Colours inside glass layers have no foreign key
+  // (docs/glass_single_table_planing.md §6.4): the platform glass
+  // table and every company's own glass are asked first.
+  private async usedByGlass(ids: string[]): Promise<Set<string>> {
+    const platform = await colorRefsUsedInGlassLayers(
+      this.colors.manager,
+      'glass',
+      ids.map((id) => `platform:${id}`),
+    );
+    const blocked =
+      await this.tenantUsage.platformColorsUsedByCompanyGlass(ids);
+    for (const ref of platform) blocked.add(ref.slice('platform:'.length));
+    return blocked;
+  }
 
   // ---- Color ----
 
@@ -88,14 +108,12 @@ export class ColorLookupsService {
   async deleteColor(id: string, actorId: string): Promise<void> {
     const color = await this.colors.findOneBy({ id });
     if (!color) throw new NotFoundException('Colour not found.');
-    try {
-      await this.colors.delete({ id });
-    } catch (error) {
-      translatePostgresError(
-        error,
-        'This colour is still used by a glass combination and cannot be deleted.',
+    if ((await this.usedByGlass([id])).size > 0) {
+      throw new ConflictException(
+        'This colour is used by a glass and cannot be deleted.',
       );
     }
+    await this.colors.delete({ id });
     await this.auditLog.record(this.colors.manager, {
       actorUserId: actorId,
       action: 'lookup.color.deleted',
@@ -106,23 +124,19 @@ export class ColorLookupsService {
   }
 
   // Bulk delete/duplicate. Both are a single DB statement against this
-  // one table (no cascade into another table, unlike glass_combination),
-  // so — unlike importColors() — no trigger-disable dance is needed:
-  // one statement already means one version-bump firing. Delete
-  // pre-checks which ids are still referenced by a glass combination
-  // and only deletes the rest, rather than failing the whole batch.
+  // one table, so — unlike importColors() — no trigger-disable dance is
+  // needed: one statement already means one version-bump firing. Delete
+  // pre-checks which ids a glass still uses and only deletes the rest,
+  // rather than failing the whole batch.
   async bulkDeleteColors(
     ids: string[],
     actorId: string,
   ): Promise<BulkDeleteResult> {
+    const blockedIds = await this.usedByGlass(ids);
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
     try {
-      const blockedIds = await findBlockedIds(queryRunner, ids, [
-        { table: 'glass_combination_item', column: 'color_id' },
-        { table: 'glass_combination_item', column: 'gap_color_id' },
-      ]);
       const deletableIds = ids.filter((id) => !blockedIds.has(id));
 
       if (deletableIds.length > 0) {

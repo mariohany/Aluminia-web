@@ -6,7 +6,7 @@ import { LookupEntity } from '@repo/types/lookups';
 // type (INSERT/UPDATE/DELETE) a statement touches — not once per
 // statement, and not once per row. A bulk action that issues more than
 // one statement (or touches more than one table mapped to the same
-// entity, like glass_combination + glass_combination_item) can bump
+// entity) can bump
 // the same lookup_meta row more than once for what should read as a
 // single user action (confirmed empirically: a one-statement INSERT
 // ... ON CONFLICT DO UPDATE mixing creates and updates still bumps
@@ -50,8 +50,7 @@ export async function runWithSingleVersionBump(
 
 // Bulk delete's "pre-check, then delete only what's safe" behaviour
 // (see the color/glass/system-lookups services' bulkDelete* methods):
-// every FK in this schema is ON DELETE RESTRICT except
-// glass_combination -> glass_combination_item, so a row referenced
+// every FK in this schema is ON DELETE RESTRICT, so a row referenced
 // elsewhere would otherwise fail the whole batch with a raw driver
 // error instead of reporting back which specific rows are blocked.
 export async function findBlockedIds(

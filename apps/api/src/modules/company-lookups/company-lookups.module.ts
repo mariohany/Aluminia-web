@@ -4,7 +4,6 @@ import { Color } from '../../database/control-plane/entities/color.entity';
 import { PaintBrand } from '../../database/control-plane/entities/paint-brand.entity';
 import { PaintingPrice } from '../../database/control-plane/entities/painting-price.entity';
 import { Glass } from '../../database/control-plane/entities/glass.entity';
-import { GlassCombination } from '../../database/control-plane/entities/glass-combination.entity';
 import { SystemBrand } from '../../database/control-plane/entities/system-brand.entity';
 import { SystemCatalog } from '../../database/control-plane/entities/system-catalog.entity';
 import { SystemProfile } from '../../database/control-plane/entities/system-profile.entity';
@@ -37,7 +36,6 @@ import { CompanyLookupVersionsService } from './company-lookup-versions';
       PaintBrand,
       PaintingPrice,
       Glass,
-      GlassCombination,
       SystemBrand,
       SystemCatalog,
       SystemProfile,

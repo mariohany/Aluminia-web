@@ -5,32 +5,37 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import type { GlassLayer } from '@repo/types/glass';
 import { decimalTransformer } from './decimal.transformer';
 
-// A single glass product — priced and weighed per square metre, not
-// per linear metre (that's the profile system's unit, not glass's).
+// One glass product, single or not: its layers (sheets and gaps) are in
+// `layers`; name, thickness (total, rounded up) and weight are written
+// by the API from them (docs/glass_single_table_planing.md §3).
 @Entity('glass')
 export class Glass {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  // Generated from the layers, English (D2, D12). Unique, case-insensitive.
   @Column({ type: 'varchar', length: 255 })
   name: string;
 
+  // Total of the layers, rounded UP to a whole mm (D6).
   @Column({ type: 'integer' })
   thickness: number;
 
-  @Column({ name: 'weight_per_sqm', type: 'real' })
-  weightPerSqm: number;
-
+  // kg/m²: glass 2.5 + PVB 1.07 per mm (D4).
   @Column({
-    name: 'price_per_sqm',
+    name: 'weight_per_sqm',
     type: 'numeric',
-    precision: 10,
+    precision: 6,
     scale: 2,
     transformer: decimalTransformer,
   })
-  pricePerSqm: number;
+  weightPerSqm: number;
+
+  @Column({ type: 'jsonb' })
+  layers: GlassLayer[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

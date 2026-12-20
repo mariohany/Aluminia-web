@@ -1,40 +1,9 @@
-import { CombinationItemKind, GlassGapType, SystemType } from '@repo/types/lookups'
-import { GlassKind, HeadShape, SectionKind } from '@repo/types/windows'
-import { formatScopedRef } from '@repo/types/company-lookups'
+import { SystemType } from '@repo/types/lookups'
+import { HeadShape, SectionKind } from '@repo/types/windows'
 import { checkSlidingBuildable, type SlidingLayoutInput } from '@repo/types/sliding'
-import type { MergedGlassSummary, MergedGlassCombinationSummary, MergedSystemProfileSummary } from '@/lib/lookup-merge'
+import type { MergedSystemProfileSummary } from '@/lib/lookup-merge'
 import { MIN_GLAZED_PITCH_MM, type RectMm } from '@repo/geometry/window-geometry'
 import { outlinePerimeterMm, type HeadOutline } from '@repo/geometry/arch-geometry'
-
-// A sheet whose glassId no longer resolves against the merged catalogue
-// (a deleted lookup) falls back to this per-mm-per-sqm estimate rather
-// than dropping the sheet's weight entirely — an estimate, not a spec
-// value, same posture as the sash weight check below.
-const FALLBACK_KG_PER_SQM_PER_MM = 2.5
-const LAMINATED_GAP_FACTOR = 1.1
-
-export function resolveGlassWeightPerSqm(
-  glassKind: GlassKind,
-  glass: MergedGlassSummary | undefined,
-  combination: MergedGlassCombinationSummary | undefined,
-  allGlass: MergedGlassSummary[],
-): number {
-  if (glassKind === GlassKind.SINGLE) {
-    return glass?.weightPerSqm ?? 0
-  }
-  if (!combination) return 0
-  return combination.items.reduce((total, item) => {
-    if (item.kind === CombinationItemKind.SHEET) {
-      const resolved = allGlass.find((g) => formatScopedRef(g.scope, g.id) === item.glass)
-      const fallback = item.glassThickness !== null ? item.glassThickness * FALLBACK_KG_PER_SQM_PER_MM : 0
-      return total + (resolved?.weightPerSqm ?? fallback)
-    }
-    if (item.gapType === GlassGapType.LAMINATED) {
-      return total + item.gapThickness * FALLBACK_KG_PER_SQM_PER_MM * LAMINATED_GAP_FACTOR
-    }
-    return total
-  }, 0)
-}
 
 /**
  * A real correction, not just an addition (arch_windows_planing.md

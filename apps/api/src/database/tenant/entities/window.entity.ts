@@ -63,6 +63,10 @@ export class Window {
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 
+  /** Off = each panel has one colour, stored on both sides. */
+  @Column({ name: 'is_thermal_break', type: 'boolean', default: false })
+  isThermalBreak: boolean;
+
   // No FK, deliberately — `users` lives in the control-plane schema, and
   // tenant tables never reach across into it. See project.entity.ts's
   // comment on `createdByUserId` for the full rule.

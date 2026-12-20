@@ -19,8 +19,9 @@ import { CompanySystemBrand } from './company-system-brand.entity';
  * `CompanyPaintingPrice`'s doc comment for why `platformBrandId` carries
  * no foreign key.
  *
- * `systemType` is `varchar`, not the platform's Postgres enum — see
- * `CompanyGlassCombinationItem`'s doc comment.
+ * `systemType` is `varchar`, not the platform's Postgres enum: the tenant
+ * search_path excludes `public`, where those types live. Zod
+ * (`@repo/types/lookups`) is the real enforcement point for its values.
  */
 @Entity('company_system_catalog')
 export class CompanySystemCatalog {

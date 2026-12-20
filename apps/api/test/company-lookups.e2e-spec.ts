@@ -60,8 +60,6 @@ describe('Company lookups (e2e)', () => {
   let tokenSuper: string;
 
   let catalogue: PlatformCatalogue;
-  let platformGlassId: string;
-  let platformGlassName: string;
   let platformColorId: string;
   let platformColorCode: string;
 
@@ -119,8 +117,6 @@ describe('Company lookups (e2e)', () => {
 
     // The platform rows this whole file collides against / references.
     catalogue = await seedPlatformCatalogue(controlPlane, CATALOGUE_PREFIX);
-    platformGlassId = catalogue.glassId;
-    platformGlassName = catalogue.glassName;
     platformColorId = catalogue.colorId;
     platformColorCode = catalogue.colorCode;
   });
@@ -150,16 +146,35 @@ describe('Company lookups (e2e)', () => {
     return (res.body as LoginResponse).accessToken;
   }
 
+  // Glass layers (docs/glass_single_table_planing.md). Every test glass
+  // carries this suite's platform colour, whose code starts with the
+  // suite's prefix: its generated name can't match a real glass (the
+  // platform name check) or another suite's.
+  const platformColor = () => `platform:${platformColorId}`;
+  function sheet(
+    thickness: number,
+    color: string | null = platformColor(),
+    type = 'clear',
+  ) {
+    return { kind: 'sheet', thickness, type, color };
+  }
+  function spacer(gapThickness: number, gapColor: string | null = null) {
+    return {
+      kind: 'gap',
+      gapType: 'spacer',
+      gapThickness,
+      gapColor,
+      isGeorgian: false,
+      columnsCount: null,
+      rowsCount: null,
+    };
+  }
+
   it('lets a plain USER seat write, not just the company admin', async () => {
     const res = await request(app.getHttpServer())
       .post('/company/lookups/glass')
       .set('Authorization', `Bearer ${tokenUser}`)
-      .send({
-        name: 'USER-seat glass',
-        thickness: 4,
-        weightPerSqm: 10,
-        pricePerSqm: 50,
-      })
+      .send({ layers: [sheet(4)] })
       .expect(201);
     const created = res.body as CompanyGlassSummary;
     expect(created.scope).toBe('company');
@@ -231,18 +246,34 @@ describe('Company lookups (e2e)', () => {
 
   it('rejects a company row that collides with a platform row, case- and whitespace-insensitively', async () => {
     const res = await request(app.getHttpServer())
-      .post('/company/lookups/glass')
+      .post('/company/lookups/colors')
       .set('Authorization', `Bearer ${tokenAdmin}`)
-      .send({
-        name: `  ${platformGlassName.toUpperCase()}  `,
-        thickness: 4,
-        weightPerSqm: 10,
-        pricePerSqm: 50,
-      })
+      .send({ code: `  ${platformColorCode.toUpperCase()}  `, hex: '#111111' })
       .expect(409);
     expect((res.body as { message: string }).message).toMatch(
       /already exists/i,
     );
+  });
+
+  it('refuses a company glass whose layers give a platform glass name', async () => {
+    const layers = [sheet(5, platformColor(), 'tempered')];
+    const platform = await request(app.getHttpServer())
+      .post('/admin/lookups/glass')
+      .set('Authorization', `Bearer ${tokenSuper}`)
+      .send({ layers })
+      .expect(201);
+    const res = await request(app.getHttpServer())
+      .post('/company/lookups/glass')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ layers })
+      .expect(409);
+    expect((res.body as { message: string }).message).toMatch(
+      /already exists/i,
+    );
+    await request(app.getHttpServer())
+      .delete(`/admin/lookups/glass/${(platform.body as { id: string }).id}`)
+      .set('Authorization', `Bearer ${tokenSuper}`)
+      .expect(204);
   });
 
   it("rejects a company row that collides with the company's own existing row", async () => {
@@ -346,54 +377,179 @@ describe('Company lookups (e2e)', () => {
       .expect(204);
   });
 
-  it('mixes platform and company glass/colour inside one combination, on both write and read', async () => {
-    const companyGlass = await request(app.getHttpServer())
+  // ---- Glass from layers (docs/glass_single_table_planing.md) ----
+
+  it('builds a glass from its layers: mixed-scope colours, name, thickness rounded up, weight', async () => {
+    const bronze = await request(app.getHttpServer())
+      .post('/company/lookups/colors')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ code: 'CL Bronze', hex: '#6b4f2a' })
+      .expect(201);
+    const bronzeRef = `company:${(bronze.body as CompanyColorSummary).id}`;
+
+    const double = await request(app.getHttpServer())
       .post('/company/lookups/glass')
       .set('Authorization', `Bearer ${tokenAdmin}`)
       .send({
-        name: 'Combo-only glass',
-        thickness: 8,
-        weightPerSqm: 20,
-        pricePerSqm: 200,
-      })
-      .expect(201);
-    const companyGlassId = (companyGlass.body as CompanyGlassSummary).id;
-
-    const combo = await request(app.getHttpServer())
-      .post('/company/lookups/glass-combinations')
-      .set('Authorization', `Bearer ${tokenAdmin}`)
-      .send({
-        name: 'Mixed-scope combo',
-        items: [
+        layers: [
+          sheet(6, platformColor(), 'reflective'),
           {
-            kind: 'sheet',
-            glass: `platform:${platformGlassId}`,
-            color: `platform:${platformColorId}`,
+            ...spacer(16, bronzeRef),
+            isGeorgian: true,
+            columnsCount: 3,
+            rowsCount: 2,
           },
-          { kind: 'gap', gapType: 'spacer', gapThickness: 12 },
-          { kind: 'sheet', glass: `company:${companyGlassId}`, color: null },
+          sheet(6, null, 'tempered'),
         ],
       })
       .expect(201);
-    const items = (
-      combo.body as {
-        items: { glassName: string | null; colorCode: string | null }[];
-      }
-    ).items;
-    expect(items[0].glassName).toBe(platformGlassName);
-    expect(items[0].colorCode).toBe(platformColorCode);
-    expect(items[2].glassName).toBe('Combo-only glass');
+    const doubleGlass = double.body as CompanyGlassSummary;
+    expect(doubleGlass.name).toBe(
+      `Double 28 mm · 6 Reflective ${platformColorCode} + 16 spacer CL Bronze Georgian 3×2 + 6 Tempered`,
+    );
+    expect(doubleGlass.thickness).toBe(28);
+    expect(doubleGlass.weightPerSqm).toBe(30);
+    expect(doubleGlass.layers).toHaveLength(3);
+    expect('pricePerSqm' in doubleGlass).toBe(false);
 
+    // 4 + 0.76 + 4 = 8.76 mm, rounded up to 9; 8 × 2.5 + 0.76 × 1.07.
+    const laminated = await request(app.getHttpServer())
+      .post('/company/lookups/glass')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({
+        layers: [
+          sheet(4),
+          {
+            kind: 'gap',
+            gapType: 'laminated',
+            gapThickness: 0.76,
+            gapColor: null,
+          },
+          sheet(4, null),
+        ],
+      })
+      .expect(201);
+    const laminatedGlass = laminated.body as CompanyGlassSummary;
+    expect(laminatedGlass.name).toBe(
+      `Laminated 9 mm · 4 Clear ${platformColorCode} + 0.76 PVB + 4 Clear`,
+    );
+    expect(laminatedGlass.thickness).toBe(9);
+    expect(laminatedGlass.weightPerSqm).toBe(20.81);
+
+    // The same layers give the same name: refused.
+    const again = await request(app.getHttpServer())
+      .post('/company/lookups/glass')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ layers: laminatedGlass.layers })
+      .expect(409);
+    expect((again.body as { message: string }).message).toMatch(
+      /already have/i,
+    );
+
+    // Read back through the slice, layers and all.
+    const slice = await request(app.getHttpServer())
+      .get('/company/lookups/glass')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .expect(200);
+    const data = (
+      slice.body as CompanyLookupSliceResponse<{
+        glass: CompanyGlassSummary[];
+      }>
+    ).data;
+    expect(Object.keys(data)).toEqual(['glass']);
+    expect(data.glass.find((g) => g.id === doubleGlass.id)?.layers).toEqual(
+      doubleGlass.layers,
+    );
+
+    // A colour inside a glass's layers can't be deleted (no foreign key
+    // there any more: the API checks the layers).
     await request(app.getHttpServer())
-      .delete(
-        `/company/lookups/glass-combinations/${(combo.body as { id: string }).id}`,
-      )
+      .delete(`/company/lookups/colors/${bronzeRef.slice('company:'.length)}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .expect(409);
+    const bulk = await request(app.getHttpServer())
+      .post('/company/lookups/colors/bulk-delete')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ ids: [bronzeRef.slice('company:'.length)] })
+      .expect(201);
+    expect((bulk.body as BulkDeleteResult).blockedIds).toEqual([
+      bronzeRef.slice('company:'.length),
+    ]);
+
+    // A platform colour inside a company glass can't be deleted either.
+    await request(app.getHttpServer())
+      .delete(`/admin/lookups/colors/${platformColorId}`)
+      .set('Authorization', `Bearer ${tokenSuper}`)
+      .expect(409);
+    const platformBulk = await request(app.getHttpServer())
+      .post('/admin/lookups/colors/bulk-delete')
+      .set('Authorization', `Bearer ${tokenSuper}`)
+      .send({ ids: [platformColorId] })
+      .expect(201);
+    expect((platformBulk.body as BulkDeleteResult).blockedIds).toEqual([
+      platformColorId,
+    ]);
+
+    for (const id of [doubleGlass.id, laminatedGlass.id]) {
+      await request(app.getHttpServer())
+        .delete(`/company/lookups/glass/${id}`)
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .expect(204);
+    }
+    await request(app.getHttpServer())
+      .delete(`/company/lookups/colors/${bronzeRef.slice('company:'.length)}`)
       .set('Authorization', `Bearer ${tokenAdmin}`)
       .expect(204);
+  });
+
+  it('rejects bad layers and colours that do not exist', async () => {
+    const post = (layers: unknown) =>
+      request(app.getHttpServer())
+        .post('/company/lookups/glass')
+        .set('Authorization', `Bearer ${tokenAdmin}`)
+        .send({ layers });
+    // Off-list sheet thickness, a gap at the end, two sheets in a row.
+    await post([sheet(7)]).expect(400);
+    await post([sheet(6), spacer(12)]).expect(400);
+    await post([sheet(6), sheet(6)]).expect(400);
+    // A name is never sent: the body is the layers only.
     await request(app.getHttpServer())
-      .delete(`/company/lookups/glass/${companyGlassId}`)
+      .post('/company/lookups/glass')
       .set('Authorization', `Bearer ${tokenAdmin}`)
-      .expect(204);
+      .send({ name: 'Mine', layers: [sheet(6)] })
+      .expect(400);
+    // A colour that doesn't exist, in either scope.
+    await post([
+      sheet(6, 'company:00000000-0000-4000-8000-000000000000'),
+    ]).expect(400);
+    await post([
+      sheet(6, 'platform:00000000-0000-4000-8000-000000000000'),
+    ]).expect(400);
+    // A platform glass can't use a company colour.
+    await request(app.getHttpServer())
+      .post('/admin/lookups/glass')
+      .set('Authorization', `Bearer ${tokenSuper}`)
+      .send({
+        layers: [sheet(6, 'company:00000000-0000-4000-8000-000000000000')],
+      })
+      .expect(400);
+  });
+
+  it('has no combination or glass bulk-duplicate routes any more', async () => {
+    await request(app.getHttpServer())
+      .post('/company/lookups/glass-combinations')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({})
+      .expect(404);
+    await request(app.getHttpServer())
+      .post('/company/lookups/glass/bulk-duplicate')
+      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .send({ items: [] })
+      .expect(404);
+    await request(app.getHttpServer())
+      .get('/admin/lookups/glass-combinations')
+      .set('Authorization', `Bearer ${tokenSuper}`)
+      .expect(404);
   });
 
   // ---- Sliding rails on a frame profile (docs/sliding_windows_planing.md §11) ----
@@ -794,12 +950,7 @@ describe('Company lookups (e2e)', () => {
       const created = await request(app.getHttpServer())
         .post('/company/lookups/glass')
         .set('Authorization', `Bearer ${tokenAdmin}`)
-        .send({
-          name: 'Versioned glass',
-          thickness: 6,
-          weightPerSqm: 15,
-          pricePerSqm: 60,
-        })
+        .send({ layers: [sheet(6)] })
         .expect(201);
       const id = (created.body as CompanyGlassSummary).id;
       const afterCreate = await versionsOf(tokenAdmin);
@@ -808,7 +959,7 @@ describe('Company lookups (e2e)', () => {
       await request(app.getHttpServer())
         .patch(`/company/lookups/glass/${id}`)
         .set('Authorization', `Bearer ${tokenAdmin}`)
-        .send({ pricePerSqm: 65 })
+        .send({ layers: [sheet(8)] })
         .expect(200);
       const afterUpdate = await versionsOf(tokenAdmin);
       expect(afterUpdate.glass).toBeGreaterThan(afterCreate.glass);

@@ -19,7 +19,6 @@ import {
 import type {
   CompanyColorLookups,
   CompanyColorSummary,
-  CompanyGlassCombinationSummary,
   CompanyGlassLookups,
   CompanyGlassSummary,
   CompanyPaintBrandSummary,
@@ -43,12 +42,7 @@ import { CreatePaintBrandDto } from '../lookups/dto/create-paint-brand.dto';
 import { UpdatePaintBrandDto } from '../lookups/dto/update-paint-brand.dto';
 import { CreateCompanyPaintingPriceDto } from './dto/create-company-painting-price.dto';
 import { UpdateCompanyPaintingPriceDto } from './dto/update-company-painting-price.dto';
-import { CreateGlassDto } from '../lookups/dto/create-glass.dto';
-import { UpdateGlassDto } from '../lookups/dto/update-glass.dto';
-import { BulkDuplicateGlassDto } from '../lookups/dto/bulk-duplicate-glass.dto';
-import { CreateCompanyGlassCombinationDto } from './dto/create-company-glass-combination.dto';
-import { UpdateCompanyGlassCombinationDto } from './dto/update-company-glass-combination.dto';
-import { BulkDuplicateCompanyGlassCombinationsDto } from './dto/bulk-duplicate-company-glass-combinations.dto';
+import { WriteGlassDto } from '../lookups/dto/write-glass.dto';
 import { CreateSystemBrandDto } from '../lookups/dto/create-system-brand.dto';
 import { UpdateSystemBrandDto } from '../lookups/dto/update-system-brand.dto';
 import { BulkDuplicateSystemBrandsDto } from '../lookups/dto/bulk-duplicate-system-brands.dto';
@@ -196,14 +190,14 @@ export class CompanyLookupsController {
   // ---- Glass ----
 
   @Post('glass')
-  createGlass(@Body() dto: CreateGlassDto): Promise<CompanyGlassSummary> {
+  createGlass(@Body() dto: WriteGlassDto): Promise<CompanyGlassSummary> {
     return this.glassLookups.createGlass(dto);
   }
 
   @Patch('glass/:id')
   updateGlass(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateGlassDto,
+    @Body() dto: WriteGlassDto,
   ): Promise<CompanyGlassSummary> {
     return this.glassLookups.updateGlass(id, dto);
   }
@@ -217,55 +211,6 @@ export class CompanyLookupsController {
   @Post('glass/bulk-delete')
   bulkDeleteGlass(@Body() dto: BulkIdsDto): Promise<BulkDeleteResult> {
     return this.glassLookups.bulkDeleteGlass(dto.ids);
-  }
-
-  @Post('glass/bulk-duplicate')
-  bulkDuplicateGlass(
-    @Body() dto: BulkDuplicateGlassDto,
-  ): Promise<CompanyGlassSummary[]> {
-    return this.glassLookups.bulkDuplicateGlass(dto.items);
-  }
-
-  // ---- GlassCombination ----
-
-  @Post('glass-combinations')
-  createGlassCombination(
-    @Body() dto: CreateCompanyGlassCombinationDto,
-  ): Promise<CompanyGlassCombinationSummary> {
-    return this.glassLookups.createGlassCombination(dto);
-  }
-
-  @Patch('glass-combinations/:id')
-  updateGlassCombination(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateCompanyGlassCombinationDto,
-  ): Promise<CompanyGlassCombinationSummary> {
-    return this.glassLookups.updateGlassCombination(id, dto);
-  }
-
-  @Delete('glass-combinations/:id')
-  @HttpCode(204)
-  deleteGlassCombination(
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<void> {
-    return this.glassLookups.deleteGlassCombination(id);
-  }
-
-  @Post('glass-combinations/bulk-delete')
-  bulkDeleteGlassCombinations(
-    @Body() dto: BulkIdsDto,
-  ): Promise<BulkDeleteResult> {
-    return this.glassLookups.bulkDeleteGlassCombinations(dto.ids);
-  }
-
-  @Post('glass-combinations/bulk-duplicate')
-  bulkDuplicateGlassCombinations(
-    @Body() dto: BulkDuplicateCompanyGlassCombinationsDto,
-  ): Promise<{
-    created: CompanyGlassCombinationSummary[];
-    failedCount: number;
-  }> {
-    return this.glassLookups.bulkDuplicateGlassCombinations(dto.items);
   }
 
   // ---- SystemBrand ----

@@ -60,7 +60,7 @@ export function useLookupFreshness(): void {
     if (stale.length === 0) return
     refetch(queryClient, PLATFORM_SLICE_KEYS, stale)
     // Company slices carry platform names (a company catalogue's platform
-    // brand, a combination's platform glass), so any platform change
+    // brand, a company glass's platform colour), so any platform change
     // refetches all three. They are small.
     refetch(queryClient, COMPANY_SLICE_KEYS, Object.values(LookupSlice))
   }, [platform.data, queryClient])

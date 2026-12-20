@@ -4,7 +4,7 @@ import { getDataSourceToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import type { LoginResponse } from '@repo/types/auth';
+import { UserRole, type LoginResponse } from '@repo/types/auth';
 import type { ClientDetail } from '@repo/types/clients';
 import type { ProjectDetail } from '@repo/types/projects';
 import type {
@@ -12,9 +12,14 @@ import type {
   WindowDetail,
   WindowSummary,
 } from '@repo/types/windows';
-import type { CompanySystemProfileSummary } from '@repo/types/company-lookups';
+import type {
+  CompanyGlassSummary,
+  CompanySystemProfileSummary,
+} from '@repo/types/company-lookups';
+import type { BulkDeleteResult } from '@repo/types/lookups';
 import { AppModule } from './../src/app.module';
 import { TenantProvisioningService } from './../src/modules/tenancy/tenant-provisioning.service';
+import { PasswordService } from './../src/modules/auth/password.service';
 import {
   dropPlatformCatalogue,
   seedPlatformCatalogue,
@@ -47,10 +52,13 @@ describe('Windows (e2e)', () => {
   const adminEmail = 'e2e-windows-admin@test.local';
   const otherCompanyName = 'E2E Windows Other Co';
   const otherAdminEmail = 'e2e-windows-other@test.local';
+  // Deletes platform glass a window uses (D14, docs/glass_single_table_planing.md).
+  const superAdminEmail = 'e2e-windows-super@test.local';
   const password = 'TestPassword123!';
 
   let token: string;
   let otherToken: string;
+  let superToken: string;
   let clientId: string;
   let projectId: string;
 
@@ -87,8 +95,19 @@ describe('Windows (e2e)', () => {
       admin: { email: otherAdminEmail, password },
     });
 
+    await controlPlane.query(
+      `INSERT INTO users (email, password_hash, role, company_id, status)
+       VALUES ($1, $2, $3, NULL, 'active')`,
+      [
+        superAdminEmail,
+        await app.get(PasswordService).hash(password),
+        UserRole.SUPER_ADMIN,
+      ],
+    );
+
     token = await loginAs(adminEmail);
     otherToken = await loginAs(otherAdminEmail);
+    superToken = await loginAs(superAdminEmail);
 
     const catalogue = await seedPlatformCatalogue(
       controlPlane,
@@ -151,6 +170,13 @@ describe('Windows (e2e)', () => {
       .expect(204);
     await dropCompanies(controlPlane, [companyName, otherCompanyName]);
     await dropPlatformCatalogue(controlPlane, CATALOGUE_PREFIX);
+    await controlPlane.query(
+      `DELETE FROM admin_audit_log WHERE actor_user_id IN (SELECT id FROM users WHERE email = $1)`,
+      [superAdminEmail],
+    );
+    await controlPlane.query(`DELETE FROM users WHERE email = $1`, [
+      superAdminEmail,
+    ]);
     await app.close();
   });
 
@@ -172,7 +198,6 @@ describe('Windows (e2e)', () => {
       sashProfile: `platform:${platformSashId}`,
       beadProfile: null,
       openingType: null,
-      glassKind: 'single',
       glass: `platform:${platformGlassId}`,
       hasFlyScreen: false,
       // Required-but-nullable: null for every hinged/curtain-wall
@@ -326,7 +351,7 @@ describe('Windows (e2e)', () => {
     // The summary fields are the FIRST panel's frame and its FIRST
     // (row 0, col 0) section's glass — see WindowSummary.
     expect(body.frameProfile).toBe(`platform:${platformFrameId}`);
-    expect(body.glassKind).toBe('single');
+    expect(body.glass).toBe(`platform:${platformGlassId}`);
     expect(body.panels[0].sections[0].sashProfile).toBe(
       `company:${companySashId}`,
     );
@@ -363,6 +388,48 @@ describe('Windows (e2e)', () => {
     expect(body.panels[0].exteriorColor).toBe(`platform:${colorId}`);
     expect(body.location).toBe('North elevation');
     expect(body.notes).toBe('Handle on the left');
+  });
+
+  it('thermal break: off by default, two colours only when on, turning it off checks stored panels', async () => {
+    const schema = await schemaNameFor(controlPlane, companyName);
+    // The company dies in afterAll, so its colour goes with it.
+    const [{ id: greyId }] = await controlPlane.query<{ id: string }[]>(
+      `INSERT INTO "${schema}".company_color (code, hex)
+       VALUES ('E2E TB 7016', '#383e42') RETURNING id`,
+    );
+    const twoTone = panel({
+      interiorColor: `platform:${colorId}`,
+      exteriorColor: `company:${greyId}`,
+    });
+
+    const plain = await createWindow({ name: 'W-tb-plain' }).expect(201);
+    expect((plain.body as WindowDetail).isThermalBreak).toBe(false);
+
+    // Off (absent) + two colours → 400, nothing written.
+    await createWindow({ name: 'W-tb-refused', panels: [twoTone] }).expect(400);
+
+    const res = await createWindow({
+      name: 'W-tb',
+      isThermalBreak: true,
+      panels: [twoTone],
+    }).expect(201);
+    const body = res.body as WindowDetail;
+    expect(body.isThermalBreak).toBe(true);
+    expect(body.panels[0].exteriorColor).toBe(`company:${greyId}`);
+
+    // Turning it off alone is refused while a stored panel has two colours…
+    await patchWindow(body.id, { isThermalBreak: false }).expect(400);
+    // …and accepted together with panels that have one colour.
+    const off = await patchWindow(body.id, {
+      isThermalBreak: false,
+      panels: [
+        panel({
+          interiorColor: `company:${greyId}`,
+          exteriorColor: `company:${greyId}`,
+        }),
+      ],
+    }).expect(200);
+    expect((off.body as WindowDetail).isThermalBreak).toBe(false);
   });
 
   it('round-trips openingType per section, defaults to null, and PATCHes', async () => {
@@ -727,30 +794,110 @@ describe('Windows (e2e)', () => {
     }).expect(400);
   });
 
-  it('rejects an unknown glassKind', async () => {
-    await createWindow({
-      name: 'W-bad-kind',
-      panels: [panel({ sections: [section({ glassKind: 'triple' })] })],
-    }).expect(400);
-  });
-
-  it('rejects a section missing glass, or missing glassKind', async () => {
-    // glassKind and glass are one discriminated union at the storage
-    // layer (CK_window_sections_glass_shape) — the section schema
-    // requires both, so neither can arrive alone any more.
+  it('rejects a section missing glass, or with an empty one', async () => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { glass: _glass, ...noGlass } = section();
     await createWindow({
       name: 'W-no-glass',
       panels: [panel({ sections: [noGlass] })],
     }).expect(400);
-
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { glassKind: _kind, ...noKind } = section();
     await createWindow({
-      name: 'W-no-kind',
-      panels: [panel({ sections: [noKind] })],
+      name: 'W-empty-glass',
+      panels: [panel({ sections: [section({ glass: '' })] })],
     }).expect(400);
+  });
+
+  // docs/glass_single_table_planing.md D11: the glass change kept every
+  // window and cleared its glass. Such a window reads back with '' and
+  // the editor asks for a glass before the next save.
+  it('reads back a section whose glass was cleared as no glass', async () => {
+    const created = await createWindow({ name: 'W-glass-cleared' }).expect(201);
+    const id = (created.body as WindowDetail).id;
+    const schema = await schemaNameFor(controlPlane, companyName);
+    await controlPlane.query(
+      `UPDATE "${schema}".window_sections SET glass_platform_id = NULL
+        WHERE panel_id IN (SELECT id FROM "${schema}".window_panels WHERE window_id = $1)`,
+      [id],
+    );
+
+    const fetched = await request(app.getHttpServer())
+      .get(`/windows/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const body = fetched.body as WindowDetail;
+    expect(body.glass).toBe('');
+    expect(body.panels[0].sections[0].glass).toBe('');
+
+    await request(app.getHttpServer())
+      .delete(`/windows/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(204);
+  });
+
+  it('refuses to delete a glass a window uses: company glass, and platform glass across companies', async () => {
+    const companyGlass = await request(app.getHttpServer())
+      .post('/company/lookups/glass')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        layers: [
+          {
+            kind: 'sheet',
+            thickness: 8,
+            type: 'clear',
+            color: `platform:${colorId}`,
+          },
+        ],
+      })
+      .expect(201);
+    const companyGlassId = (companyGlass.body as CompanyGlassSummary).id;
+    const created = await createWindow({
+      name: 'W-glass-in-use',
+      panels: [
+        panel({ sections: [section({ glass: `company:${companyGlassId}` })] }),
+      ],
+    }).expect(201);
+    const windowId = (created.body as WindowDetail).id;
+
+    await request(app.getHttpServer())
+      .delete(`/company/lookups/glass/${companyGlassId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(409);
+    const companyBulk = await request(app.getHttpServer())
+      .post('/company/lookups/glass/bulk-delete')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ids: [companyGlassId] })
+      .expect(201);
+    expect((companyBulk.body as BulkDeleteResult).blockedIds).toEqual([
+      companyGlassId,
+    ]);
+
+    // The suite's platform glass is used by this company's windows: the
+    // platform asks every company schema before deleting it.
+    const refused = await request(app.getHttpServer())
+      .delete(`/admin/lookups/glass/${platformGlassId}`)
+      .set('Authorization', `Bearer ${superToken}`)
+      .expect(409);
+    expect((refused.body as { message: string }).message).toMatch(
+      /used by a window/i,
+    );
+    const platformBulk = await request(app.getHttpServer())
+      .post('/admin/lookups/glass/bulk-delete')
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({ ids: [platformGlassId] })
+      .expect(201);
+    expect(platformBulk.body as BulkDeleteResult).toEqual({
+      deletedIds: [],
+      blockedIds: [platformGlassId],
+    });
+
+    await request(app.getHttpServer())
+      .delete(`/windows/${windowId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(204);
+    await request(app.getHttpServer())
+      .delete(`/company/lookups/glass/${companyGlassId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(204);
   });
 
   it('PATCHes name alone, leaving every other field untouched', async () => {

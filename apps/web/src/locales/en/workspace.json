@@ -577,6 +577,7 @@
         "changeFlyScreen": "Change fly screen",
         "changeGlass": "Change glass",
         "changeColor": "Change colour",
+        "changeThermalBreak": "Change thermal break",
         "changeDoor": "Change door setting",
         "changeHeadShape": "Change head shape",
         "changeHeadRise": "Change head rise",
@@ -752,6 +753,8 @@
         "head": "Head",
         "rise": "Rise",
         "door": "Door",
+        "thermalBreak": "Is thermal break",
+        "color": "Colour",
         "interior": "Interior",
         "exterior": "Exterior",
         "defaultDivider": "Default",
@@ -793,6 +796,7 @@
       "search": {
         "profiles": "Search profiles",
         "glass": "Search glass",
+        "colours": "Search colours",
         "noMatches": "Nothing matches that search."
       },
       "panelDefault": "panel default",

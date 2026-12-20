@@ -39,6 +39,8 @@ const LOOKUP_TABLE: Record<string, string> = {
   system_catalog: 'systemCatalogs',
   system_profile: 'systemProfiles',
   glass: 'glass',
+  // Gone since docs/glass_single_table_planing.md; kept so old log
+  // entries still name their table.
   glass_combination: 'glassCombinations',
   color: 'colors',
   paint_brand: 'paintingPrices',

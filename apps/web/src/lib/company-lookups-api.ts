@@ -1,9 +1,9 @@
 import { LookupSlice } from '@repo/types/lookups'
-import type { BulkDeleteResult, LookupVersion, CreateColorInput, CreateGlassInput, CreatePaintBrandInput, CreateSystemBrandInput, UpdateColorInput, UpdateGlassInput, UpdatePaintBrandInput, UpdateSystemBrandInput } from '@repo/types/lookups'
+import type { BulkDeleteResult, LookupVersion, CreateColorInput, CreatePaintBrandInput, CreateSystemBrandInput, UpdateColorInput, UpdatePaintBrandInput, UpdateSystemBrandInput } from '@repo/types/lookups'
+import type { WriteGlassInput } from '@repo/types/glass'
 import type {
   CompanyColorLookups,
   CompanyColorSummary,
-  CompanyGlassCombinationSummary,
   CompanyGlassLookups,
   CompanyGlassSummary,
   CompanyPaintBrandSummary,
@@ -12,12 +12,9 @@ import type {
   CompanySystemCatalogSummary,
   CompanySystemLookups,
   CompanySystemProfileSummary,
-  CreateCompanyGlassCombinationInput,
   CreateCompanyPaintingPriceInput,
   CreateCompanySystemCatalogInput,
   CreateCompanySystemProfileInput,
-  LooseCompanyGlassCombinationInput,
-  UpdateCompanyGlassCombinationInput,
   UpdateCompanyPaintingPriceInput,
   UpdateCompanySystemCatalogInput,
   UpdateCompanySystemProfileInput,
@@ -96,10 +93,10 @@ export function deleteCompanyPaintingPrice(id: string): Promise<void> {
 }
 
 // ---- Glass ----
-export function createCompanyGlass(input: CreateGlassInput): Promise<CompanyGlassSummary> {
+export function createCompanyGlass(input: WriteGlassInput): Promise<CompanyGlassSummary> {
   return apiFetch('/company/lookups/glass', { method: 'POST', body: input })
 }
-export function updateCompanyGlass(id: string, input: UpdateGlassInput): Promise<CompanyGlassSummary> {
+export function updateCompanyGlass(id: string, input: WriteGlassInput): Promise<CompanyGlassSummary> {
   return apiFetch(`/company/lookups/glass/${id}`, { method: 'PATCH', body: input })
 }
 export function deleteCompanyGlass(id: string): Promise<void> {
@@ -107,33 +104,6 @@ export function deleteCompanyGlass(id: string): Promise<void> {
 }
 export function bulkDeleteCompanyGlass(ids: string[]): Promise<BulkDeleteResult> {
   return bulkDelete('/company/lookups/glass', ids)
-}
-export function bulkDuplicateCompanyGlass(items: CreateGlassInput[]): Promise<CompanyGlassSummary[]> {
-  return bulkDuplicate('/company/lookups/glass', items)
-}
-
-// ---- GlassCombination ----
-export function createCompanyGlassCombination(
-  input: CreateCompanyGlassCombinationInput,
-): Promise<CompanyGlassCombinationSummary> {
-  return apiFetch('/company/lookups/glass-combinations', { method: 'POST', body: input })
-}
-export function updateCompanyGlassCombination(
-  id: string,
-  input: UpdateCompanyGlassCombinationInput,
-): Promise<CompanyGlassCombinationSummary> {
-  return apiFetch(`/company/lookups/glass-combinations/${id}`, { method: 'PATCH', body: input })
-}
-export function deleteCompanyGlassCombination(id: string): Promise<void> {
-  return apiFetch(`/company/lookups/glass-combinations/${id}`, { method: 'DELETE' })
-}
-export function bulkDeleteCompanyGlassCombinations(ids: string[]): Promise<BulkDeleteResult> {
-  return bulkDelete('/company/lookups/glass-combinations', ids)
-}
-export function bulkDuplicateCompanyGlassCombinations(
-  items: LooseCompanyGlassCombinationInput[],
-): Promise<{ created: CompanyGlassCombinationSummary[]; failedCount: number }> {
-  return apiFetch('/company/lookups/glass-combinations/bulk-duplicate', { method: 'POST', body: { items } })
 }
 
 // ---- SystemBrand ----

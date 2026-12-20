@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { PropertyValueButton } from '@/components/workspace/inspector/property-controls'
+import { SearchList, type SearchListItem } from '@/components/workspace/inspector/search-list'
 
 /**
  * A picker row's value + the popover it opens —
@@ -57,7 +57,11 @@ export function Swatch({ hex, className }: { hex: string | null; className?: str
   )
 }
 
-/** The colour popover's list: "None" first, then every RAL option. */
+/** The colour popover's list: a search box, "None" first, then every
+ * RAL option with its swatch. Built on `SearchList` like the profile
+ * pickers (Mario 2026-11-08); "None" is its `NONE` row, picked as null. */
+const NONE = '__none'
+
 export function ColourList({
   value,
   options,
@@ -70,32 +74,17 @@ export function ColourList({
   onPick: (value: string | null) => void
 }) {
   const { t } = useTranslation('workspace')
-  const rows: { value: string | null; label: string; hex: string | null }[] = [
-    { value: null, label: noneLabel, hex: null },
-    ...options.map((o) => ({ value: o.value, label: o.label, hex: o.hex })),
+  const items: SearchListItem[] = [
+    { value: NONE, label: noneLabel, lead: <Swatch hex={null} /> },
+    ...options.map((o) => ({ value: o.value, label: o.label, lead: <Swatch hex={o.hex} /> })),
   ]
   return (
-    <div role="listbox" aria-label={t('windowDialog.inspector.groups.finish')} className="flex max-h-80 flex-col overflow-y-auto">
-      {rows.map((row) => {
-        const selected = row.value === value
-        return (
-          <button
-            key={row.value ?? '__none'}
-            type="button"
-            role="option"
-            aria-selected={selected}
-            onClick={() => onPick(row.value)}
-            className={cn(
-              'flex h-8 shrink-0 items-center gap-2.5 rounded-md px-2 text-start text-[12.5px] outline-none hover:bg-accent focus-visible:bg-accent',
-              selected && 'bg-primary/10 font-medium text-primary',
-            )}
-          >
-            <Swatch hex={row.hex} />
-            <span className="flex-1 truncate">{row.label}</span>
-            {selected && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
-          </button>
-        )
-      })}
-    </div>
+    <SearchList
+      label={t('windowDialog.inspector.groups.finish')}
+      searchPlaceholder={t('windowDialog.inspector.search.colours')}
+      value={value ?? NONE}
+      groups={[{ items }]}
+      onPick={(picked) => onPick(picked === NONE ? null : picked)}
+    />
   )
 }

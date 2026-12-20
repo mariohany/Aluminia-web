@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { ArrowRight } from 'lucide-react'
-import { GlassKind, HingedOpeningType, SectionKind } from '@repo/types/windows'
+import { HingedOpeningType, SectionKind } from '@repo/types/windows'
 import { formatScopedRef, type ScopedRef } from '@repo/types/company-lookups'
 import { sectionLetter } from '@repo/geometry/window-geometry'
 import { dedupeIssues, type TranslatedIssue } from '@/lib/window-weight'
@@ -193,7 +193,6 @@ export function SectionInspector({ props }: { props: WindowPartPanelProps }) {
                 <SearchList
                   label={t('windowDialog.inspector.rows.sash')}
                   searchPlaceholder={t('windowDialog.inspector.search.profiles')}
-                  searchable={section.sashOptions.length > 6}
                   value={section.sashProfile || null}
                   groups={[{ items: profileItems(section.sashOptions) }]}
                   onPick={(ref) => {
@@ -240,7 +239,6 @@ export function SectionInspector({ props }: { props: WindowPartPanelProps }) {
                 <SearchList
                   label={t('windowDialog.inspector.rows.bead')}
                   searchPlaceholder={t('windowDialog.inspector.search.profiles')}
-                  searchable={section.beadOptions.length > 6}
                   value={section.beadProfile || null}
                   groups={[{ items: profileItems(section.beadOptions) }]}
                   onPick={(ref) => {
@@ -275,8 +273,7 @@ export function SectionInspector({ props }: { props: WindowPartPanelProps }) {
                 value={section.glassValue || null}
                 groups={[{ items: section.glassOptions.map((o) => ({ value: o.value, label: o.label })) }]}
                 onPick={(value) => {
-                  const [kind, ref] = value.split('|') as [GlassKind, ScopedRef]
-                  section.onGlassChange(kind, ref)
+                  section.onGlassChange(value as ScopedRef)
                   close()
                 }}
               />
@@ -305,10 +302,19 @@ export function SectionInspector({ props }: { props: WindowPartPanelProps }) {
         </PropertyRow>
         <PropertyRow label={t('windowDialog.inspector.rows.colours')}>
           <span className="flex items-center gap-1.5 px-2 font-mono text-[12px]">
-            <Swatch hex={colourHex(props.interiorColor)} />
-            {colourLabel(props.interiorColor)}
-            <Swatch hex={colourHex(props.exteriorColor)} className="ms-1.5" />
-            {colourLabel(props.exteriorColor)}
+            {props.isThermalBreak ? (
+              <>
+                <Swatch hex={colourHex(props.interiorColor)} />
+                {colourLabel(props.interiorColor)}
+                <Swatch hex={colourHex(props.exteriorColor)} className="ms-1.5" />
+                {colourLabel(props.exteriorColor)}
+              </>
+            ) : (
+              <>
+                <Swatch hex={colourHex(props.interiorColor ?? props.exteriorColor)} />
+                {colourLabel(props.interiorColor ?? props.exteriorColor)}
+              </>
+            )}
           </span>
         </PropertyRow>
         <button

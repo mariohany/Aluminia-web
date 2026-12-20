@@ -7,12 +7,9 @@ import type {
   CreatePaintBrandInput,
   CreateColorInput,
   CreatePaintingPriceInput,
-  CreateGlassCombinationInput,
-  CreateGlassInput,
   CreateSystemBrandInput,
   CreateSystemCatalogInput,
   CreateSystemProfileInput,
-  GlassCombinationSummary,
   GlassSummary,
   LookupVersion,
   SystemBrandSummary,
@@ -22,12 +19,11 @@ import type {
   UpdatePaintBrandInput,
   UpdateColorInput,
   UpdatePaintingPriceInput,
-  UpdateGlassCombinationInput,
-  UpdateGlassInput,
   UpdateSystemBrandInput,
   UpdateSystemCatalogInput,
   UpdateSystemProfileInput,
 } from '@repo/types/lookups'
+import type { WriteGlassInput } from '@repo/types/glass'
 import { apiFetch } from '@/lib/api-client'
 
 export function getLookupVersion(): Promise<LookupVersion> {
@@ -103,10 +99,10 @@ export function deletePaintingPrice(id: string): Promise<void> {
 export function listGlass(): Promise<GlassSummary[]> {
   return apiFetch('/admin/lookups/glass')
 }
-export function createGlass(input: CreateGlassInput): Promise<GlassSummary> {
+export function createGlass(input: WriteGlassInput): Promise<GlassSummary> {
   return apiFetch('/admin/lookups/glass', { method: 'POST', body: input })
 }
-export function updateGlass(id: string, input: UpdateGlassInput): Promise<GlassSummary> {
+export function updateGlass(id: string, input: WriteGlassInput): Promise<GlassSummary> {
   return apiFetch(`/admin/lookups/glass/${id}`, { method: 'PATCH', body: input })
 }
 export function deleteGlass(id: string): Promise<void> {
@@ -114,36 +110,6 @@ export function deleteGlass(id: string): Promise<void> {
 }
 export function bulkDeleteGlass(ids: string[]): Promise<BulkDeleteResult> {
   return bulkDelete('/admin/lookups/glass', ids)
-}
-export function bulkDuplicateGlass(items: CreateGlassInput[]): Promise<GlassSummary[]> {
-  return bulkDuplicate('/admin/lookups/glass', items)
-}
-
-// ---- GlassCombination ----
-export function listGlassCombinations(): Promise<GlassCombinationSummary[]> {
-  return apiFetch('/admin/lookups/glass-combinations')
-}
-export function createGlassCombination(
-  input: CreateGlassCombinationInput,
-): Promise<GlassCombinationSummary> {
-  return apiFetch('/admin/lookups/glass-combinations', { method: 'POST', body: input })
-}
-export function updateGlassCombination(
-  id: string,
-  input: UpdateGlassCombinationInput,
-): Promise<GlassCombinationSummary> {
-  return apiFetch(`/admin/lookups/glass-combinations/${id}`, { method: 'PATCH', body: input })
-}
-export function deleteGlassCombination(id: string): Promise<void> {
-  return apiFetch(`/admin/lookups/glass-combinations/${id}`, { method: 'DELETE' })
-}
-export function bulkDeleteGlassCombinations(ids: string[]): Promise<BulkDeleteResult> {
-  return bulkDelete('/admin/lookups/glass-combinations', ids)
-}
-export function bulkDuplicateGlassCombinations(
-  items: CreateGlassCombinationInput[],
-): Promise<{ created: GlassCombinationSummary[]; failedCount: number }> {
-  return apiFetch('/admin/lookups/glass-combinations/bulk-duplicate', { method: 'POST', body: { items } })
 }
 
 // ---- SystemBrand ----

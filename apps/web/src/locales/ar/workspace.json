@@ -623,6 +623,7 @@
         "changeFlyScreen": "تغيير سلك الناموس",
         "changeGlass": "تغيير الزجاج",
         "changeColor": "تغيير اللون",
+        "changeThermalBreak": "تغيير العزل الحراري",
         "changeDoor": "تغيير إعداد الباب",
         "changeHeadShape": "تغيير شكل القوس",
         "changeHeadRise": "تغيير ارتفاع القوس",
@@ -810,6 +811,8 @@
         "head": "القوس",
         "rise": "ارتفاع القوس",
         "door": "باب",
+        "thermalBreak": "عزل حراري",
+        "color": "اللون",
         "interior": "اللون الداخلي",
         "exterior": "اللون الخارجي",
         "defaultDivider": "الافتراضي",
@@ -851,6 +854,7 @@
       "search": {
         "profiles": "ابحث في البروفايلات",
         "glass": "ابحث في الزجاج",
+        "colours": "ابحث في الألوان",
         "noMatches": "لا شيء يطابق هذا البحث."
       },
       "panelDefault": "افتراضي اللوح",
